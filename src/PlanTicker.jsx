@@ -14,7 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { operationName, worksIn } from '../shared/businessOperations.js';
 import { fill, useI18n } from './i18n.js';
-import { objectiveState } from './Home.jsx';
+import { objectiveState, planName } from './Home.jsx';
 
 function thisMonth() {
   const now = new Date();
@@ -72,6 +72,7 @@ export default function PlanTicker({ user, fetchJson, reloadKey, onOpenPlan }) {
     {
       key: `plan-${plan.id}`, planId: plan.id, head: true,
       text: `📅 ${monthLabel(month, language)} · ${operationName(plan.operation, language)}`
+        + (planName(plan) ? ` · ${planName(plan)}` : '')
         + (plan.overallProgress !== null && plan.overallProgress !== undefined ? ` — ${fill(t('ticker.overall'), { percent: plan.overallProgress })}` : '')
     },
     ...plan.objectives.map((objective) => {

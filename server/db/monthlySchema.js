@@ -123,10 +123,10 @@ const statements = [
   //
   // WHY A TABLE AND NOT COLUMNS: monthly_plans already carried target_quantity
   // and target_unit, which forced a month to have exactly one countable aim. A
-  // month with three commitments had to be written as three plans (the unique
-  // index on (sector, month) forbids that) or squashed into one number. The
-  // single-target columns are kept and backfilled below rather than dropped, so
-  // months written before this still read correctly.
+  // month with three commitments had to be written as three plans (which a
+  // unique index on (sector, month) forbade at the time) or squashed into one
+  // number. The single-target columns are kept and backfilled below rather
+  // than dropped, so months written before this still read correctly.
   //
   // The quantity/unit pair stays deliberately ignorant of any trade: hectares,
   // tons, systems, inspections, trips and cases are all just a number and a word.
@@ -299,9 +299,13 @@ const statements = [
   `ALTER TABLE monthly_plans DROP CONSTRAINT IF EXISTS monthly_plans_status_check`,
   `ALTER TABLE monthly_plans ADD CONSTRAINT monthly_plans_status_check
      CHECK (status IN (${PLAN_STATUSES.map((status) => `'${status}'`).join(', ')}))`,
-  // One plan per operation per month: two plans for the same Farming September
-  // would each look authoritative and the budgets would double-count.
-  `CREATE UNIQUE INDEX IF NOT EXISTS monthly_plans_operation_month_idx ON monthly_plans(sector, month)`,
+  // A project may have several plans in one month (the Director asked for it:
+  // the old one-plan-per-project-per-month unique index made a planned project
+  // vanish from the create form). Every figure is summed per plan id, so the
+  // plans never share a budget. The unique index is dropped on databases that
+  // still have it, and a plain index keeps the month's lookups fast.
+  `DROP INDEX IF EXISTS monthly_plans_operation_month_idx`,
+  `CREATE INDEX IF NOT EXISTS monthly_plans_sector_month_idx ON monthly_plans(sector, month)`,
   `CREATE INDEX IF NOT EXISTS monthly_plans_manager_idx ON monthly_plans(manager_id, month DESC)`,
 
   // Plan-level audit. Activity-level changes keep going to activity_history, so

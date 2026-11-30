@@ -147,11 +147,31 @@ try {
     }
   }
 
-  const duplicate = await api(adminToken, '/api/monthly-plans', {
-    method: 'POST', body: JSON.stringify({ operation: 'farming', month: MONTH, managerId: managers.farming.id })
+  // A project may have as many plans in a month as the Director writes. The
+  // second one is its own plan: its own budget, nothing taken from or added to
+  // the first, and both listed for the month. It is removed straight after so
+  // the rest of this suite reads the one Farming month it was written for.
+  const second = await api(adminToken, '/api/monthly-plans', {
+    method: 'POST',
+    body: JSON.stringify({
+      operation: 'farming', month: MONTH, managerId: managers.farming.id, approvedBudget: 250,
+      objectives: [{ title: 'ZZTEST second Farming plan', targetQuantity: 3, targetUnit: 'visits' }]
+    })
   });
-  check('a second plan for the same operation+month is refused', duplicate.status === 409,
-    `${duplicate.status} ${duplicate.body.message}`);
+  check('a second plan for the same operation+month is accepted', second.status === 201,
+    `${second.status} ${second.body.message}`);
+  if (second.status === 201) {
+    created.plans.push(second.body.id);
+    check('  it is a separate plan', second.body.id !== plans.farming?.id, String(second.body.id));
+    check('  with its own budget', second.body.approvedBudget === 250, String(second.body.approvedBudget));
+    const month = (await api(adminToken, `/api/monthly-plans/review?month=${MONTH}`)).body;
+    const farmingPlans = (month.operations || []).filter((plan) => plan.operation === 'farming');
+    check('  both Farming plans are listed for the month', farmingPlans.length === 2, String(farmingPlans.length));
+    const first = farmingPlans.find((plan) => plan.id === plans.farming?.id);
+    check('  the first plan keeps its own budget', first?.approvedBudget === 4000, String(first?.approvedBudget));
+    await pool.query('DELETE FROM monthly_plans WHERE id = $1', [second.body.id]);
+    created.plans = created.plans.filter((id) => id !== second.body.id);
+  }
 
   const farmingId = plans.farming.id;
   const beforeConfirm = (await api(adminToken, `/api/monthly-plans/${farmingId}`)).body;
