@@ -352,6 +352,11 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .workflow-actions .reason-input, .workflow-actions .completion-note { flex: 1 1 220px; max-width: 320px; }
 .danger-btn.outlined { padding: 10px 14px; border: 1px solid #f0cccc; background: #fff6f6; }
 .row-selected, .row-selected:hover { background: var(--blue-soft); }
+/* A manager with several plans in one month chooses which to open. */
+.plan-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plan-choices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.plan-choices li > span { display: flex; flex-direction: column; min-width: 0; }
+.plan-choices small { font-size: .85rem; }
 .area-badge { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: #eef3f8; color: var(--navy); font-size: .68rem; font-weight: 800; }
 .status-badge.tone-done { color: var(--green); background: #eaf7ef; }
 .status-badge.tone-active { color: #1565c0; background: var(--blue-soft); }

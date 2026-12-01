@@ -76,6 +76,16 @@ export function objectiveState(objective, today = todayLocal()) {
   return 'notStarted';
 }
 
+// What tells one plan from another in the same project and month, now that a
+// project may have several. The project row it is filed under when there is
+// one, otherwise its first objective (what the month is for), otherwise the old
+// single-objective text. Empty when the plan has none of these, and the screens
+// then show the project name alone, as they always did.
+export function planName(plan, objectives = plan?.objectives) {
+  if (!plan) return '';
+  return plan.projectName || objectives?.[0]?.title || plan.objective || '';
+}
+
 export function objectiveStateTone(state) {
   if (state === 'done') return 'tone-done';
   if (state === 'overdue') return 'tone-stopped';
@@ -244,11 +254,12 @@ export default function Home({
   // run Mining and Agriculture at once.
   const operations = BUSINESS_OPERATIONS.filter((operation) => isDirector || worksIn(user, operation.id));
   const rowFor = (id) => (sectorRows || []).find((row) => row.id === id) || {};
-  const planFor = (id) => (plans || []).find((plan) => plan.operation === id);
-  // This month's operations, split into those with a plan (a card each) and
-  // those without (one line, with the button that plans them).
-  const planned = operations.filter((operation) => planFor(operation.id));
-  const unplanned = operations.filter((operation) => !planFor(operation.id));
+  const plansFor = (id) => (plans || []).filter((plan) => plan.operation === id);
+  // This month's operations, split into those with a plan (a card per plan:
+  // a project may have several in one month) and those without (one line,
+  // with the button that plans them).
+  const planned = operations.filter((operation) => plansFor(operation.id).length > 0);
+  const unplanned = operations.filter((operation) => !plansFor(operation.id).length);
   // The manager's own months, taken from the review payload that is already
   // loaded -- it carries each plan's objectives and overall figure, so the
   // manager's dashboard costs no extra request. One per operation they run,
@@ -562,13 +573,16 @@ export default function Home({
     </div>}
     {isDirector && planned.length > 0 && <h3 className="home-heading">{`${t('home.sectorProgress')} · ${monthLabel(month, language)}`}</h3>}
     {isDirector && planned.length > 0 && <div className="home-operations">
-      {planned.map((operation) => {
-        const plan = planFor(operation.id);
-        const row = rowFor(operation.id);
-        return <article key={operation.id} className={`operation-card operation-${operation.id}`}>
+      {planned.flatMap((operation) => plansFor(operation.id).map((plan, index) => {
+        // The operation's facts (work under way, decisions, checks) are the
+        // operation's, not the plan's, so they are drawn once, on its first card.
+        const row = index === 0 ? rowFor(operation.id) : {};
+        const name = planName(plan);
+        return <article key={plan.id} className={`operation-card operation-${operation.id}`}>
           <header>
             <div>
               <h4>{operationName(operation.id, language)}</h4>
+              {name && <small>{name}</small>}
               <small>{plan?.managerName ? fill(t('home.runBy'), { name: plan.managerName }) : t('home.noPlanYet')}</small>
             </div>
           </header>
@@ -612,7 +626,7 @@ export default function Home({
               : isDirector && <button className="secondary-btn" type="button" onClick={() => onGo('monthly')}>{t('home.planMonth')}</button>}
           </div>
         </article>;
-      })}
+      }))}
     </div>}
   </div>;
 }

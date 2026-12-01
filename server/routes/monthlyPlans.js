@@ -1194,18 +1194,13 @@ router.post('/', asyncRoute(async (req, res) => {
   const target = readTarget(req.body || {});
   if (target.error) return res.status(400).json({ message: target.error });
 
-  // One plan per operation per month. Checked here as well as by the unique
-  // index, so a duplicate is answered as a duplicate rather than as whatever
-  // else happens to be wrong with the body -- a second POST for a month that
-  // already exists is not really a validation problem, and saying "add an
-  // objective" would send the caller off to fix the wrong thing.
-  const duplicate = await pool.query(
-    'SELECT id FROM monthly_plans WHERE sector = $1 AND month = $2::date',
-    [operation, month]
-  );
-  if (duplicate.rowCount) {
-    return res.status(409).json({ message: 'A plan already exists for that project and month.' });
-  }
+  // A project may have as many plans in a month as the Director writes. There
+  // used to be exactly one per project per month (a unique index and a 409
+  // here), and once it existed the project vanished from the create form, which
+  // read to the Director as the project having disappeared. Each plan carries
+  // its own objectives, manager and budget, and every figure (progress, spend,
+  // the reports) is summed per plan id, so two plans in one month never share
+  // or double-count a number.
 
   // The agreed list of commitments for the month. This is the Director's whole
   // job: they type what was agreed in the meeting and stop. They do not break it
@@ -1330,10 +1325,6 @@ router.post('/', asyncRoute(async (req, res) => {
     planId = inserted.rows[0].id;
   } catch (error) {
     await safeRollback(client);
-    // One plan per operation per month, enforced by a unique index.
-    if (error?.code === '23505') {
-      return res.status(409).json({ message: 'A plan already exists for that project and month.' });
-    }
     throw error;
   } finally {
     client.release();

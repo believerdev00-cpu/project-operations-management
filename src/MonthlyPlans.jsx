@@ -8,7 +8,7 @@ import { ActionIcon, DetailView, Fact, useBusy, useDialog } from './ui.jsx';
 import { DATE_STYLE, dateLocale, formatDate, formatUsd, todayLocal, formatDateTime } from './format.js';
 import { ExpensePanel } from './ExpensePanel.jsx';
 import { FilePicker, activityJourney, formatLocal, journeyLabel, journeyTone, nextAction } from './journey.jsx';
-import { objectiveState, objectiveStateTone } from './Home.jsx';
+import { objectiveState, objectiveStateTone, planName } from './Home.jsx';
 import { BudgetCards } from './Progress.jsx';
 
 // Monthly planning, allocation and month-end review.
@@ -205,11 +205,13 @@ export default function MonthlyPlans({
     loadPlan(openPlanId);
   }, [openPlanId, loadPlan]);
 
-  // A manager works one operation, so their month opens straight away rather
-  // than making them pick their own plan out of a list of one -- once per
-  // month, and only for the month the review actually belongs to.
+  // A manager with one plan this month has it opened straight away rather
+  // than picking it out of a list of one -- once per month, and only for the
+  // month the review actually belongs to. With several (a project may have
+  // more than one plan in a month) they choose from the list instead, or the
+  // first would open and the others would sit behind it unseen.
   useEffect(() => {
-    if (isDirector || openPlanId || !review?.operations?.length || review.month !== month) return;
+    if (isDirector || openPlanId || review?.operations?.length !== 1 || review.month !== month) return;
     if (autoOpenedFor.current === month) return;
     autoOpenedFor.current = month;
     onOpenPlan?.(review.operations[0].id);
@@ -231,8 +233,6 @@ export default function MonthlyPlans({
     onChanged?.();
   };
 
-  // Operations that have no plan for this month yet, so the Director is offered
-  // exactly the ones still to plan.
   // The month nearest to the one on screen that this account actually has a
   // plan in. Months ahead are preferred over months behind at the same
   // distance: a manager looking at an empty September wants the October plan
@@ -253,18 +253,17 @@ export default function MonthlyPlans({
       })[0] || null;
   }, [otherMonths, month]);
 
-  const unplanned = useMemo(() => {
-    const planned = new Set((review?.operations || []).map((plan) => plan.operation));
-    return BUSINESS_OPERATIONS.filter((operation) => !planned.has(operation.id));
-  }, [review]);
+  // Every operation can be planned, whether or not it already has a plan this
+  // month: a project may have as many plans in a month as the Director writes.
+  // This list used to hold only the operations with no plan yet, so a project
+  // disappeared from the form the moment its first plan was saved.
+  const plannable = BUSINESS_OPERATIONS;
 
-  // The select can only show operations still to plan. When the chosen one is
-  // no longer among them -- it was just planned, or the month changed -- the
-  // choice follows what is actually on screen, or the form would display one
-  // operation while submitting another.
-  const chosenOperation = unplanned.some((operation) => operation.id === newPlan.operation)
+  // The choice follows what is actually on screen, or the form would display
+  // one operation while submitting another.
+  const chosenOperation = plannable.some((operation) => operation.id === newPlan.operation)
     ? newPlan.operation
-    : (unplanned[0]?.id || '');
+    : (plannable[0]?.id || '');
   const managerOptions = useMemo(
     () => managers.filter((manager) => worksIn(manager, chosenOperation)),
     [managers, chosenOperation]
@@ -641,7 +640,8 @@ export default function MonthlyPlans({
             <th>{t('table.status')}</th><th>{t('table.actions')}</th>
           </tr></thead>
           <tbody>{review.operations.map((plan) => <tr key={plan.id} className={plan.id === openPlanId ? 'row-selected' : undefined}>
-            <td className="card-title-cell"><strong>{operationName(plan.operation, language)}</strong></td>
+            <td className="card-title-cell"><strong>{operationName(plan.operation, language)}</strong>
+              {planName(plan) && <><br /><small className="muted-cell">{planName(plan)}</small></>}</td>
             <td data-label={t('field.manager')}>{plan.managerName || <span className="muted-cell">{t('table.unassigned')}</span>}</td>
             <td data-label={t('monthly.approvedAllocation')}>{formatUsd(plan.approvedBudget)}</td>
             <td className="card-optional" data-label={t('monthly.committed')}>{formatUsd(plan.committedBudget)}</td>
@@ -663,11 +663,11 @@ export default function MonthlyPlans({
         </table></div> : <div className="empty-state"><strong>{t('monthly.noPlans')}</strong><span>{t('table.noData')}</span></div>}
       </section>
 
-      {unplanned.length > 0 && !creating && <div className="button-row">
+      {!creating && <div className="button-row">
         <button className="primary-btn" type="button" onClick={() => setCreating(true)}>{t('monthly.createPlan')}</button>
       </div>}
 
-      {unplanned.length > 0 && creating && <form id="create-plan" className="form-panel" onSubmit={createPlan}>
+      {creating && <form id="create-plan" className="form-panel" onSubmit={createPlan}>
         <div className="panel-header"><div>
           <h2>{t('monthly.createPlan')}</h2>
           <span>{monthLabel(month, language)}</span>
@@ -690,7 +690,7 @@ export default function MonthlyPlans({
                 supportsOperation: isSupportOperation(event.target.value) ? row.supportsOperation : ''
               }))
             })}>
-              {unplanned.map((operation) => <option key={operation.id} value={operation.id}>
+              {plannable.map((operation) => <option key={operation.id} value={operation.id}>
                 {operationName(operation.id, language)}
               </option>)}
             </select>
@@ -761,6 +761,24 @@ export default function MonthlyPlans({
     {/* An empty month says which month is not empty. The plan the Director
         wrote for next month is real work waiting for this manager, and a bare
         "not planned yet" on the current month hid it completely. */}
+    {/* A manager with more than one plan this month picks the one to work on.
+        One plan is opened for them (above); none is the empty state below. */}
+    {!isDirector && review.operations.length > 1 && <section className="panel">
+      <div className="panel-header"><div>
+        <h2>{t('monthly.myPlan')}</h2>
+        <span>{monthLabel(month, language)}</span>
+      </div></div>
+      <ul className="plan-choices">
+        {review.operations.map((plan) => <li key={plan.id} className={plan.id === openPlanId ? 'row-selected' : undefined}>
+          <span>
+            <strong>{operationName(plan.operation, language)}</strong>
+            {planName(plan) && <small className="muted-cell">{planName(plan)}</small>}
+          </span>
+          <button className="secondary-btn" type="button" onClick={() => onOpenPlan?.(plan.id)}>{t('monthly.openPlan')}</button>
+        </li>)}
+      </ul>
+    </section>}
+
     {!isDirector && !review.operations.length && <div className="empty-state">
       <strong>{fill(t('monthly.nothingThisMonth'), { month: monthLabel(month, language) })}</strong>
       {elsewhere
@@ -775,7 +793,7 @@ export default function MonthlyPlans({
 
     {detail && openPlanId && detail.plan.id === openPlanId && <DetailView
       onClose={() => onClosePlan?.()}
-      label={`${operationName(detail.plan.operation, language)} · ${monthLabel(detail.plan.month, language)}`}
+      label={[operationName(detail.plan.operation, language), planName(detail.plan, detail.objectives), monthLabel(detail.plan.month, language)].filter(Boolean).join(' · ')}
     >
       <PlanDetail
         key={detail.plan.id}
