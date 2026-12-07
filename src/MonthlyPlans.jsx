@@ -6,6 +6,7 @@ import { displayLanguage, fill, useI18n } from './i18n.js';
 import { EvidenceList, EvidenceUpload, MIN_CORRECTION_NOTE, categoryLabel, trailActionLabel } from './ActivityReview.jsx';
 import { weeksOfMonth } from '../shared/weeks.js';
 import { isPlanProjectManager } from '../shared/planRoles.js';
+import { MINING_AMOUNT_FIELDS, miningProfit } from '../shared/mining.js';
 import { ActionIcon, DetailView, Fact, useBusy, useDialog } from './ui.jsx';
 import { DATE_STYLE, dateLocale, formatDate, formatUsd, todayLocal, formatDateTime } from './format.js';
 import { ExpensePanel } from './ExpensePanel.jsx';
@@ -94,7 +95,7 @@ const emptyActivity = {
 };
 
 export default function MonthlyPlans({
-  user, fetchJson, upload, onOpenFile, managers, projects = [], people = [], rate = null, onStartWork, onOpenActivity,
+  user, fetchJson, upload, download = null, onOpenFile, managers, projects = [], people = [], rate = null, onStartWork, onOpenActivity,
   planId = null, onOpenPlan, onClosePlan, onChanged, onMessage, onError, startCreating = false
 }) {
   const { language, t } = useI18n();
@@ -848,6 +849,7 @@ export default function MonthlyPlans({
         onUploadDayProof={uploadDayProof}
         fetchJson={fetchJson}
         upload={upload}
+        download={download}
         onOpenFile={onOpenFile}
         onReload={reloadMonth}
         onError={onError}
@@ -2063,11 +2065,155 @@ function WeeklyPlans({ plan, objectives, weeks = [], isDirector, canPlan, t, lan
   </section>;
 }
 
+// The mining form, on a mining month: Date, Buying cost, Selling cost,
+// Operations cost, Taxes, Transportation, Profit, Remarks -- in that order, as
+// the business keeps it. The Project Manager adds the records; the Director may
+// correct or remove one and takes the Excel copy. Profit is never typed: it is
+// worked out from the five amounts (shared/mining.js), here and on the server.
+const EMPTY_MINING_FORM = { date: '', buyingCost: '', sellingCost: '', operationsCost: '', taxes: '', transportation: '', remarks: '' };
+
+function MiningRecords({ plan, isDirector, canAdd, t, language, fetchJson, download, onError, onMessage }) {
+  const dialog = useDialog();
+  const [busy, run] = useBusy();
+  const [data, setData] = useState({ records: [], totals: null });
+  const [loaded, setLoaded] = useState(false);
+  const [form, setForm] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const open = plan.status !== 'Closed' && plan.status !== 'Draft';
+  const canChange = (canAdd || isDirector) && open;
+
+  const load = useCallback(async () => {
+    try {
+      setData(await fetchJson(`/api/monthly-plans/${plan.id}/mining-records`));
+    } catch (loadError) { onError(loadError.message); }
+    finally { setLoaded(true); }
+  }, [fetchJson, plan.id, onError]);
+  useEffect(() => { load(); }, [load]);
+
+  const startAdd = () => { setEditingId(null); setForm({ ...EMPTY_MINING_FORM, date: '' }); };
+  const startEdit = (record) => {
+    setEditingId(record.id);
+    setForm({
+      date: record.date, buyingCost: String(record.buyingCost), sellingCost: String(record.sellingCost),
+      operationsCost: String(record.operationsCost), taxes: String(record.taxes),
+      transportation: String(record.transportation), remarks: record.remarks
+    });
+  };
+
+  const save = (event) => {
+    event.preventDefault();
+    run(async () => {
+      try {
+        const next = await fetchJson(editingId
+          ? `/api/monthly-plans/${plan.id}/mining-records/${editingId}`
+          : `/api/monthly-plans/${plan.id}/mining-records`, {
+          method: editingId ? 'PUT' : 'POST',
+          body: JSON.stringify(form)
+        });
+        setData(next);
+        setForm(null);
+        setEditingId(null);
+        onMessage(t('mining.saved'));
+      } catch (saveError) { onError(saveError.message); }
+    });
+  };
+
+  const remove = (record) => run(async () => {
+    const confirmed = await dialog.confirm({
+      title: t('mining.remove'), message: t('mining.removeConfirm'), confirmLabel: t('mining.remove'), danger: true
+    });
+    if (!confirmed) return;
+    try {
+      setData(await fetchJson(`/api/monthly-plans/${plan.id}/mining-records/${record.id}`, { method: 'DELETE' }));
+      onMessage(t('mining.removed'));
+    } catch (removeError) { onError(removeError.message); }
+  });
+
+  const exportFile = () => run(async () => {
+    try {
+      const query = new URLSearchParams({ from: plan.month, to: plan.month, language });
+      if (plan.projectId) query.set('projectId', plan.projectId);
+      await download(`/api/reports/mining-records/export?${query}`, `mining-records-${plan.month}.xlsx`);
+    } catch (exportError) { onError(exportError.message); }
+  });
+
+  const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+  const preview = form ? miningProfit(form) : 0;
+  const money = (value) => <span className={value < 0 ? 'over-budget' : undefined}>{formatUsd(value)}</span>;
+  const amountField = (field) => <label className="form-field" key={field}><span>{t(`mining.${field}`)}</span>
+    <input type="number" inputMode="decimal" min="0" step="0.01" value={form[field]} onChange={set(field)} placeholder="0.00" />
+  </label>;
+
+  const { records, totals } = data;
+  return <section className="mining-records">
+    <div className="panel-header"><div>
+      <h3 className="form-section-title">{t('mining.title')}</h3>
+      <span className="field-hint">{t('mining.hint')}</span>
+    </div>
+    <div className="button-row">
+      {canAdd && open && !form && <button className="primary-btn" type="button" disabled={busy} onClick={startAdd}>{t('mining.add')}</button>}
+      {isDirector && download && records.length > 0 && <button className="secondary-btn" type="button" disabled={busy} onClick={exportFile}>{t('mining.export')}</button>}
+    </div></div>
+
+    {form && <form className="mining-form" onSubmit={save}>
+      <label className="form-field"><span>{t('mining.date')}</span>
+        <input type="date" required value={form.date} onChange={set('date')}
+          min={`${plan.month}-01`} max={`${plan.month}-31`} />
+      </label>
+      {MINING_AMOUNT_FIELDS.map(amountField)}
+      <div className="form-field"><span>{t('mining.profit')}</span><strong className="mining-profit-preview">{money(preview)}</strong></div>
+      <label className="form-field mining-remarks"><span>{t('mining.remarks')}</span>
+        <textarea rows="2" maxLength="4000" value={form.remarks} onChange={set('remarks')} />
+      </label>
+      <div className="button-row">
+        <button className="primary-btn" type="submit" disabled={busy}>{t('mining.save')}</button>
+        <button className="secondary-btn" type="button" disabled={busy} onClick={() => { setForm(null); setEditingId(null); }}>{t('action.cancel')}</button>
+      </div>
+    </form>}
+
+    {!loaded ? <div className="loading-state"><span className="spinner" />{t('app.loading')}</div>
+      : records.length === 0 ? <p className="muted-cell">{t('mining.none')}</p>
+        : <div className="table-wrap"><table className="card-table mining-table">
+          <thead><tr>
+            <th>{t('mining.date')}</th><th>{t('mining.buyingCost')}</th><th>{t('mining.sellingCost')}</th>
+            <th>{t('mining.operationsCost')}</th><th>{t('mining.taxes')}</th><th>{t('mining.transportation')}</th>
+            <th>{t('mining.profit')}</th><th>{t('mining.remarks')}</th>
+            {canChange && <th>{t('table.actions')}</th>}
+          </tr></thead>
+          <tbody>{records.map((record) => <tr key={record.id}>
+            <td className="card-title-cell" data-label={t('mining.date')}>{formatDate(record.date, language)}</td>
+            <td data-label={t('mining.buyingCost')}>{formatUsd(record.buyingCost)}</td>
+            <td data-label={t('mining.sellingCost')}>{formatUsd(record.sellingCost)}</td>
+            <td data-label={t('mining.operationsCost')}>{formatUsd(record.operationsCost)}</td>
+            <td data-label={t('mining.taxes')}>{formatUsd(record.taxes)}</td>
+            <td data-label={t('mining.transportation')}>{formatUsd(record.transportation)}</td>
+            <td data-label={t('mining.profit')}>{money(record.profit)}</td>
+            <td data-label={t('mining.remarks')}>{record.remarks || <span className="muted-cell">—</span>}</td>
+            {canChange && <td className="card-actions">
+              <button className="text-btn" type="button" disabled={busy} onClick={() => startEdit(record)}>{t('mining.edit')}</button>
+              <button className="text-btn danger-text" type="button" disabled={busy} onClick={() => remove(record)}>{t('mining.remove')}</button>
+            </td>}
+          </tr>)}</tbody>
+          {totals && <tfoot><tr className="mining-total">
+            <td className="card-title-cell"><strong>{t('mining.total')}</strong></td>
+            <td data-label={t('mining.buyingCost')}><strong>{formatUsd(totals.buyingCost)}</strong></td>
+            <td data-label={t('mining.sellingCost')}><strong>{formatUsd(totals.sellingCost)}</strong></td>
+            <td data-label={t('mining.operationsCost')}><strong>{formatUsd(totals.operationsCost)}</strong></td>
+            <td data-label={t('mining.taxes')}><strong>{formatUsd(totals.taxes)}</strong></td>
+            <td data-label={t('mining.transportation')}><strong>{formatUsd(totals.transportation)}</strong></td>
+            <td data-label={t('mining.profit')}><strong>{money(totals.profit)}</strong></td>
+            <td />
+            {canChange && <td />}
+          </tr></tfoot>}
+        </table></div>}
+  </section>;
+}
+
 function PlanDetail({
   detail, user, isDirector, language, t, busy, managers = [], projects = [], people = [], rate = null, activityForm, setActivityForm,
   workForms = {}, setWorkForms, onAddWork, onStartWork, onOpenActivity,
   onStartMonth, onReportDay, onRemoveDay, onCorrectDay, onUploadDayProof,
-  fetchJson, upload, onOpenFile, onReload, onError, onMessage,
+  fetchJson, upload, download = null, onOpenFile, onReload, onError, onMessage,
   onAddActivity, onConfirm, onReopen, onSubmitReport, onDecideReport, onRequestChange, onClose, onAttach, onUpdatePlan,
   offPlanActivities = []
 }) {
@@ -2265,6 +2411,19 @@ function PlanDetail({
       language={language}
       fetchJson={fetchJson}
       onReload={onReload}
+      onError={onError}
+      onMessage={onMessage}
+    />}
+
+    {/* A mining month's buying, selling and costs, record by record. */}
+    {plan.operation === 'mining' && plan.status !== 'Draft' && <MiningRecords
+      plan={plan}
+      isDirector={isDirector}
+      canAdd={canWorkMonth && !isDirector}
+      t={t}
+      language={language}
+      fetchJson={fetchJson}
+      download={download}
       onError={onError}
       onMessage={onMessage}
     />}

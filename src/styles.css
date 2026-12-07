@@ -1589,3 +1589,11 @@ summary { padding-top: 10px; padding-bottom: 10px; cursor: pointer; }
 .password-toggle:hover { background: rgba(0, 0, 0, .06); }
 .password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .password-toggle svg { width: 20px; height: 20px; }
+
+/* Mining records: the mining form and its table (src/MonthlyPlans.jsx). */
+.mining-records { margin-top: 20px; }
+.mining-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; margin: 12px 0 16px; padding: 14px; border: 1px solid var(--line, #e2e6ee); border-radius: 10px; }
+.mining-form .mining-remarks { grid-column: 1 / -1; }
+.mining-form .button-row { grid-column: 1 / -1; }
+.mining-profit-preview { font-size: 1.1rem; padding: 8px 0; }
+.mining-table tfoot td { border-top: 2px solid var(--navy); }

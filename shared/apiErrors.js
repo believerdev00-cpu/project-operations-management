@@ -26,6 +26,8 @@ export const API_ERROR_CODES = [
   'WEEK_OVER_BUDGET', 'WEEKS_OVER_MONTH', 'WEEK_OVER_TARGET',
   // A month filed under no project has no Project Manager to work it.
   'PLAN_WITHOUT_PROJECT',
+  // Mining records belong to mining months only.
+  'NOT_MINING_PLAN',
   // The shop's stock.
   'INSUFFICIENT_STOCK', 'COUNT_ABOVE_SHELF', 'PRODUCT_EXISTS', 'DIRECTOR_ONLY'
 ];

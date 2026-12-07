@@ -2652,6 +2652,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
       user={user}
       fetchJson={fetchJson}
       upload={upload}
+      download={download}
       onOpenFile={openEvidenceFile}
       managers={managers}
       projects={projects}

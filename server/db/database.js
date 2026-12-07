@@ -5,6 +5,7 @@ import { migrateMovementModule } from './movementSchema.js';
 import { migrateActivityModule } from './activitySchema.js';
 import { migrateMonthlyModule } from './monthlySchema.js';
 import { migrateWeeklyModule } from './weeklySchema.js';
+import { migrateMiningModule } from './miningSchema.js';
 import { migrateOrganizationModule } from './organizationSchema.js';
 import { migrateBoutiqueModule } from './boutiqueSchema.js';
 import { migrateFarmingModule } from './farmingSchema.js';
@@ -340,6 +341,7 @@ export async function initDatabase() {
     await migrateMonthlyModule(pool);
     // Weekly plans hang off a month and its objectives, so they come right after.
     await migrateWeeklyModule(pool);
+    await migrateMiningModule(pool);
 
     // ---- what an external partner may follow ---------------------------------
     //

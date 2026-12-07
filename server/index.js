@@ -29,6 +29,7 @@ import partnerCommentsRouter from './routes/partnerComments.js';
 import projectDiscussionsRouter from './routes/projectDiscussions.js';
 import monthlyPlanRouter from './routes/monthlyPlans.js';
 import weeklyPlanRouter from './routes/weeklyPlans.js';
+import miningRecordRouter, { miningExportRouter } from './routes/miningRecords.js';
 import notificationRouter from './routes/notifications.js';
 import organizationRouter from './routes/organization.js';
 import boutiqueRouter from './routes/boutique.js';
@@ -952,6 +953,9 @@ app.use('/api/activities', authMiddleware, activityRouter);
 // share one query, so an export can never show more than the screen does.
 // Everything about one project as a ZIP, for the Director (routes/projectArchive.js).
 app.use('/api/reports/projects/:id/archive', authMiddleware, projectArchiveRouter);
+// The Director's Excel copy of the mining records (routes/miningRecords.js),
+// answered before the reports router so its path is not taken for a report.
+app.use('/api/reports/mining-records', authMiddleware, miningExportRouter);
 app.use('/api/reports', authMiddleware, reportRouter);
 
 // External Business Partner / Business Operation Access: a read-only window
@@ -984,6 +988,8 @@ app.use('/api/project-discussions', authMiddleware, projectDiscussionsRouter);
 // the Director decides it (routes/weeklyPlans.js). Mounted before the month's
 // own router so /:id/weeks is answered here.
 app.use('/api/monthly-plans/:id/weeks', authMiddleware, weeklyPlanRouter);
+// A mining month's buying, selling and costs, record by record (routes/miningRecords.js).
+app.use('/api/monthly-plans/:id/mining-records', authMiddleware, miningRecordRouter);
 app.use('/api/monthly-plans', authMiddleware, monthlyPlanRouter);
 
 // What the system has told this account: a plan handed to them, a report
