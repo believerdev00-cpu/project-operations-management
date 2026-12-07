@@ -43,7 +43,7 @@ const sources = Object.fromEntries(FILES.map((file) => [path.basename(file), fs.
 // checks -- a key only the exports use would otherwise be reported as unused,
 // and a typo in one would be caught by nobody -- but NOT for the hard-coded
 // English check below, which is about JSX.
-const SERVER_FILES = ['routes/reports.js', 'lib/invitations.js'].map((name) => path.join(root, 'server', name));
+const SERVER_FILES = ['routes/reports.js', 'lib/invitations.js', 'lib/projectArchive.js'].map((name) => path.join(root, 'server', name));
 const serverSources = Object.fromEntries(
   SERVER_FILES.map((file) => [path.basename(file), fs.readFileSync(file, 'utf8')])
 );
@@ -99,7 +99,10 @@ const FAMILIES = {
     'team_added', 'partner_shared', 'work_handed_over', 'boutique_approval_requested', 'boutique_approval_decided',
     'boutique_report_submitted', 'boutique_issue_raised', 'boutique_submission_decided', 'boutique_low_stock',
     'project_comment', 'partner_reply', 'farm_daily_report',
-    'day_recorded', 'day_corrected', 'day_removed', 'work_assigned', 'approval_requested', 'approval_decided', 'budget_change_requested', 'budget_change_decided'],
+    'day_recorded', 'day_corrected', 'day_removed', 'work_assigned', 'approval_requested', 'approval_decided', 'budget_change_requested', 'budget_change_decided',
+    'week_requested', 'week_decided'],
+  // Weekly plans (server/db/weeklySchema.js WEEK_STATUSES).
+  'week.status.': ['Pending', 'Approved', 'Refused'],
   // A project's discussion (src/Discussion.jsx): who wrote, and the filters.
   'discussion.role.': ['partner', 'manager', 'super-admin'],
   'discussion.filter.': ['open', 'resolved', 'all'],

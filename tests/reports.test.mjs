@@ -31,6 +31,7 @@ import bcrypt from 'bcryptjs';
 import zlib from 'node:zlib';
 import { pool } from '../server/db/database.js';
 import { directorSession } from './director.mjs';
+import { createProject, removeProject } from './fixtures.mjs';
 import { LANGUAGE_CODES, translate } from '../shared/strings.js';
 
 const API = process.env.API || 'http://localhost:5000';
@@ -145,8 +146,11 @@ try {
   // One month, three objectives: two that get worked on and one that nobody
   // touches. The untouched one is the point of half this suite.
   await pool.query("DELETE FROM monthly_plans WHERE sector = 'mining' AND month = $1::date", [`${MONTH}-01`]);
+  // Filed under a project, so the month has a Project Manager to record its
+  // days (shared/planRoles.js).
+  const projectId = await createProject('mining', { managerId: miner.id });
   const plan = await post(admin, '/api/monthly-plans', {
-    operation: 'mining', month: MONTH, managerId: miner.id, approvedBudget: 1000,
+    operation: 'mining', month: MONTH, managerId: miner.id, projectId, approvedBudget: 1000,
     objectives: [
       { title: 'ZZTEST ore washed', targetQuantity: 100, targetUnit: 'tonnes' },
       { title: 'ZZTEST site inspections', targetQuantity: 4, targetUnit: 'inspections' },
@@ -329,6 +333,7 @@ try {
   }
   // The plan takes its objectives and daily records with it (ON DELETE CASCADE).
   for (const id of created.plans) await pool.query('DELETE FROM monthly_plans WHERE id = $1', [id]);
+  await removeProject('mining');
   await pool.query("DELETE FROM notifications WHERE user_id = ANY($1::int[])", [created.users]);
   await pool.query("DELETE FROM users WHERE username LIKE 'zz-rep-%'");
   console.log(`  removed ${created.plans.length} plans, ${created.users.length} accounts`);

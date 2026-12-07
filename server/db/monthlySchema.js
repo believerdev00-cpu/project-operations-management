@@ -545,7 +545,11 @@ export const NOTIFICATION_KINDS = [
   'approval_requested',
   'approval_decided',
   'budget_change_requested',
-  'budget_change_decided'
+  'budget_change_decided',
+  // Weekly plans (server/routes/weeklyPlans.js): a project manager asks for a
+  // week's money (to the Directors); the Director's answer (to that manager).
+  'week_requested',
+  'week_decided'
 ];
 
 export async function migrateMonthlyModule(pool) {

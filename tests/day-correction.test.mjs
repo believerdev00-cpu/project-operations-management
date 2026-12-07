@@ -5,7 +5,8 @@
 //      only the newest is marked correctable;
 //   2. they can correct that day -- work, cost, notes -- within the same target
 //      and budget checks as recording it, and the month follows the new figure;
-//   3. an older day, somebody else's day, and the Director are refused;
+//   3. an older day, somebody else's day, and the Director are refused -- and a
+//      manager who is not the month's Project Manager records nothing on it;
 //   4. once the month-end report is with the Director the day is fixed;
 //   5. a manager cannot export a report; the Director can, and the exported
 //      day sheet carries the day form's own headers in the form's order.
@@ -15,6 +16,7 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../server/db/database.js';
 import { directorSession } from './director.mjs';
+import { createProject, removeProject } from './fixtures.mjs';
 import ExcelJS from 'exceljs';
 import { DAY_COLUMNS } from '../shared/dailyReport.js';
 import { translate } from '../shared/strings.js';
@@ -67,8 +69,11 @@ try {
   const managerA = await manager('zz-fix-a', 'ZZ Mining Manager A');
   const managerB = await manager('zz-fix-b', 'ZZ Mining Manager B');
   await pool.query("DELETE FROM monthly_plans WHERE sector = 'mining' AND month = $1::date", [`${MONTH}-01`]);
+  // Filed under Manager A's project and naming nobody: A is its Project Manager
+  // (shared/planRoles.js), and B -- another manager of Mining -- is not.
+  const projectId = await createProject('mining', { managerId: managerA.id, name: 'ZZTEST day correction mine' });
   const plan = await post(admin, '/api/monthly-plans', {
-    operation: 'mining', month: MONTH,
+    operation: 'mining', month: MONTH, projectId,
     objective: 'Extract 10 tonnes of ore.', targetQuantity: 10, targetUnit: 'tonnes',
     approvedBudget: 300
   });
@@ -78,9 +83,18 @@ try {
 
   const first = await post(managerA.token, `/api/monthly-plans/${planId}/reports`, { date: day(2), quantityDone: 2, cost: 50 });
   const second = await post(managerA.token, `/api/monthly-plans/${planId}/reports`, { date: day(3), quantityDone: 8, cost: 50, notes: 'typo: meant 3' });
-  const fromB = await post(managerB.token, `/api/monthly-plans/${planId}/reports`, { date: day(4), quantityDone: 0, cost: 10, notes: 'B was here' });
-  check('Manager A records two days, Manager B one', [first, second, fromB].every((r) => r.status === 201),
-    [first, second, fromB].map((r) => r.status).join(','));
+  check('Manager A, the Project Manager, records two days', [first, second].every((r) => r.status === 201),
+    [first, second].map((r) => r.status).join(','));
+  const byB = await post(managerB.token, `/api/monthly-plans/${planId}/reports`, { date: day(4), quantityDone: 0, cost: 10, notes: 'B was here' });
+  check('Manager B, another manager of Mining, cannot record one', byB.status === 403, byB.body);
+  // A day of B's from before the month was filed under A's project -- written
+  // straight to the table, since B can no longer record one through the API.
+  const fromB = { body: { day: (await pool.query(
+    `INSERT INTO plan_daily_reports (plan_id, report_date, quantity_done, cost, notes, submitted_by, submitted_by_name, objective_id)
+     SELECT $1, $2::date, 0, 10, 'B was here', $3, 'ZZ Mining Manager B', objective_id FROM plan_daily_reports WHERE id = $4
+     RETURNING id`,
+    [planId, day(4), managerB.id, first.body.day.id]
+  )).rows[0] } };
   check('  the month reads Completed at 10 of 10', second.body.plan.status === 'Completed', second.body.plan?.status);
 
   section('1. The Home feed: own days only, the newest correctable');
@@ -152,7 +166,7 @@ try {
   const byDirector = await put(admin, dayPath(second.body.day.id), { quantityDone: 1 });
   check('the Director cannot rewrite a manager\'s day', byDirector.status === 403, byDirector.body);
   const ownB = await put(managerB.token, dayPath(fromB.body.day.id), { quantityDone: 0, cost: 5, notes: 'B corrected' });
-  check('Manager B corrects their own last day', ownB.status === 200, ownB.body);
+  check('Manager B, not this month\'s Project Manager, cannot correct even their own old day', ownB.status === 403, ownB.body);
 
   section('4. Fixed once the month-end report is with the Director');
   const submitted = await post(managerA.token, `/api/monthly-plans/${planId}/report`, { unusedBalanceExplanation: 'Work continues next month.' });
@@ -190,6 +204,7 @@ try {
   console.log(`  FAIL  unexpected error -- ${error.stack || error.message}`);
 } finally {
   for (const id of created.plans) await pool.query('DELETE FROM monthly_plans WHERE id = $1', [id]);
+  await removeProject('mining');
   await pool.query("DELETE FROM users WHERE username LIKE 'zz-fix-%'");
   await pool.end();
   console.log(`\n${passed} passed, ${failed} failed`);

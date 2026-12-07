@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BUSINESS_OPERATIONS, operationName, operationsOf, worksIn, worksOnFarm } from '../shared/businessOperations.js';
+import { isPlanProjectManager } from '../shared/planRoles.js';
 import { fill, useI18n } from './i18n.js';
 import { MoneyBar, activityJourney, journeyLabel, journeyTone, nextAction } from './journey.jsx';
 import { DATE_STYLE, dateLocale, todayLocal } from './format.js';
@@ -263,11 +264,11 @@ export default function Home({
   // The manager's own months, taken from the review payload that is already
   // loaded -- it carries each plan's objectives and overall figure, so the
   // manager's dashboard costs no extra request. One per operation they run,
-  // and only the months they may work (canWorkPlan: nobody named on it, or
-  // them), so a second operation's month is not hidden behind the first.
+  // and only the months they are the Project Manager of (shared/planRoles.js,
+  // the rule the server checks), so a second operation's month is not hidden
+  // behind the first.
   const myMonths = isManager
-    ? (plans || []).filter((plan) => worksIn(user, plan.operation)
-      && (plan.managerId === null || plan.managerId === undefined || Number(plan.managerId) === Number(user.id)))
+    ? (plans || []).filter((plan) => worksIn(user, plan.operation) && isPlanProjectManager(user, plan))
     : [];
 
   // A team member's page: their name for it, how much there is, and the list.

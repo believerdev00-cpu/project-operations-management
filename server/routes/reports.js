@@ -1094,7 +1094,7 @@ function headerRow(sheet, rowNumber) {
 //
 // There is no "Manager performance" sheet and no "Recorded by" column: the
 // people reading this know who runs each operation (see SELECT_ROWS).
-async function buildWorkbook(report, language = 'en') {
+export async function buildWorkbook(report, language = 'en') {
   const { t, w } = wordsFor(language);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Project Management System';
@@ -1179,8 +1179,7 @@ async function buildWorkbook(report, language = 'en') {
   if (work.money.budget > 0) {
     moneyRow(t('report.monthBudget'), work.money.budget);
     moneyRow(t('report.spentSoFar'), work.money.spent);
-    moneyRow(work.money.remaining < 0 ? t('report.overBudgetBy') : t('report.moneyLeft'),
-      Math.abs(work.money.remaining));
+    if (work.money.remaining < 0) moneyRow(t('report.overBudgetBy'), Math.abs(work.money.remaining));
     // Why Budget − Spent is not the remainder when some months had no budget.
     if (work.money.spentWithoutBudget > 0) moneyRow(t('report.spentWithoutBudget'), work.money.spentWithoutBudget);
   } else if (work.months.length) {
@@ -1202,8 +1201,7 @@ async function buildWorkbook(report, language = 'en') {
     moneyRow(t('report.totalAssignedBudget'), report.budgetSummary.assigned);
     moneyRow(t('export.afterDirectorReviewed'), report.budgetSummary.revised);
     moneyRow(t('field.spent'), report.budgetSummary.spent);
-    moneyRow(report.budgetSummary.remaining < 0 ? t('report.overBudgetBy') : t('report.moneyLeft'),
-      Math.abs(report.budgetSummary.remaining));
+    if (report.budgetSummary.remaining < 0) moneyRow(t('report.overBudgetBy'), Math.abs(report.budgetSummary.remaining));
   }
   if (hasMoney) {
     summary.addRow([w('export.rateLine', { rwf: report.rate.rwfPerUsd, cdf: report.rate.cdfPerUsd })]);
@@ -1378,7 +1376,7 @@ function localPair(amount, rate) {
 // keeps its shape and the name under the mark stays readable on paper.
 const LOGO_BOX = { width: 150, height: 88 };
 
-function writePdf(report, stream, language = 'en') {
+export function writePdf(report, stream, language = 'en') {
   const { t, w } = wordsFor(language);
   const operation = (id) => operationLabel(id, language);
   const day = (value) => dayInWords(value, language);
@@ -1568,8 +1566,9 @@ function writePdf(report, stream, language = 'en') {
     if (work.money.budget > 0) {
       fact(t('report.monthBudget'), usd(work.money.budget), localPair(work.money.budget, report.rate));
       fact(t('report.spentSoFar'), usd(work.money.spent), localPair(work.money.spent, report.rate));
-      fact(work.money.remaining < 0 ? t('report.overBudgetBy') : t('report.moneyLeft'),
-        usd(Math.abs(work.money.remaining)), localPair(Math.abs(work.money.remaining), report.rate));
+      if (work.money.remaining < 0) {
+        fact(t('report.overBudgetBy'), usd(Math.abs(work.money.remaining)), localPair(Math.abs(work.money.remaining), report.rate));
+      }
       if (work.money.spentWithoutBudget > 0) {
         fact(t('report.spentWithoutBudget'), usd(work.money.spentWithoutBudget), localPair(work.money.spentWithoutBudget, report.rate));
       }
@@ -1601,9 +1600,10 @@ function writePdf(report, stream, language = 'en') {
         localPair(report.budgetSummary.revised, report.rate));
     }
     fact(t('field.spent'), usd(report.budgetSummary.spent), localPair(report.budgetSummary.spent, report.rate));
-    fact(report.budgetSummary.remaining < 0 ? t('report.overBudgetBy') : t('report.moneyLeft'),
-      usd(Math.abs(report.budgetSummary.remaining)),
-      localPair(Math.abs(report.budgetSummary.remaining), report.rate));
+    if (report.budgetSummary.remaining < 0) {
+      fact(t('report.overBudgetBy'), usd(Math.abs(report.budgetSummary.remaining)),
+        localPair(Math.abs(report.budgetSummary.remaining), report.rate));
+    }
   }
   if (hasMoney) {
     doc.font('Helvetica').fontSize(8).fillColor(QUIET)
@@ -1724,7 +1724,7 @@ function activityAsDay(item, language, { operation, many }) {
   const reason = budgetReasonText(item, language);
   const remarks = [
     w('export.givenSpent', { given: usd(item.effectiveBudget), spent: usd(item.actualSpending) }),
-    `${t('report.moneyLeft')}: ${usd(item.remainingBudget)}`,
+    item.remainingBudget < 0 ? `${t('report.overBudgetBy')} ${usd(Math.abs(item.remainingBudget))}` : '',
     item.deadline ? `${t('export.due')} ${day(item.deadline)}` : '',
     item.completionDate ? `${t('export.finishedOn')} ${day(item.completionDate)}` : '',
     reason,

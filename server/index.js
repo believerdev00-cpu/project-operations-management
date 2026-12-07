@@ -22,11 +22,13 @@ import rateRouter from './routes/rates.js';
 import userRouter from './routes/users.js';
 import activityRouter, { mapActivity } from './routes/activities.js';
 import reportRouter from './routes/reports.js';
+import projectArchiveRouter from './routes/projectArchive.js';
 import partnerRouter from './routes/partner.js';
 import partnersRouter from './routes/partners.js';
 import partnerCommentsRouter from './routes/partnerComments.js';
 import projectDiscussionsRouter from './routes/projectDiscussions.js';
 import monthlyPlanRouter from './routes/monthlyPlans.js';
+import weeklyPlanRouter from './routes/weeklyPlans.js';
 import notificationRouter from './routes/notifications.js';
 import organizationRouter from './routes/organization.js';
 import boutiqueRouter from './routes/boutique.js';
@@ -948,6 +950,8 @@ app.use('/api/activities', authMiddleware, activityRouter);
 // A manager may now ask for a report and is scoped to their own working area
 // rather than refused outright; the Director sees every area. Screen and export
 // share one query, so an export can never show more than the screen does.
+// Everything about one project as a ZIP, for the Director (routes/projectArchive.js).
+app.use('/api/reports/projects/:id/archive', authMiddleware, projectArchiveRouter);
 app.use('/api/reports', authMiddleware, reportRouter);
 
 // External Business Partner / Business Operation Access: a read-only window
@@ -976,6 +980,10 @@ app.use('/api/project-discussions', authMiddleware, projectDiscussionsRouter);
 // reported and closed. No money moves through the platform at any point -- the
 // confirmed allocation is handed over outside it, and these records exist for
 // accountability.
+// A month's weekly plans: the project manager asks for each week's money and
+// the Director decides it (routes/weeklyPlans.js). Mounted before the month's
+// own router so /:id/weeks is answered here.
+app.use('/api/monthly-plans/:id/weeks', authMiddleware, weeklyPlanRouter);
 app.use('/api/monthly-plans', authMiddleware, monthlyPlanRouter);
 
 // What the system has told this account: a plan handed to them, a report

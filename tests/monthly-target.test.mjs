@@ -11,6 +11,7 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../server/db/database.js';
 import { directorSession } from './director.mjs';
+import { createProject, removeProject } from './fixtures.mjs';
 
 const API = process.env.API || 'http://localhost:5000';
 const MONTH = '2096-09';
@@ -71,8 +72,11 @@ try {
   // ---- the Director writes the month ---------------------------------------
   section('The Director sets the month, and assigns nothing to anybody');
   await pool.query("DELETE FROM monthly_plans WHERE sector = 'agriculture' AND month = $1::date", [`${MONTH}-01`]);
+  // Naming nobody, but filed under the manager's project: its manager is the
+  // month's Project Manager (shared/planRoles.js).
+  const agriProject = await createProject('agriculture', { managerId: manager.id });
   const plan = await post(admin, '/api/monthly-plans', {
-    operation: 'agriculture', month: MONTH,
+    operation: 'agriculture', month: MONTH, projectId: agriProject,
     objective: 'Prepare 1 hectare of land and plant potatoes.',
     targetQuantity: 1, targetUnit: 'hectare',
     expectedOutput: '1 hectare planted with potatoes',
@@ -234,8 +238,9 @@ try {
   // ---- a month with no countable target still works -------------------------
   section('A month without a countable target');
   await pool.query("DELETE FROM monthly_plans WHERE sector = 'mining' AND month = $1::date", [`${MONTH}-01`]);
+  const mineProject = await createProject('mining', { managerId: otherManager.id });
   const loose = await post(admin, '/api/monthly-plans', {
-    operation: 'mining', month: MONTH, objective: 'Keep the haulage road usable.', approvedBudget: 200
+    operation: 'mining', month: MONTH, projectId: mineProject, objective: 'Keep the haulage road usable.', approvedBudget: 200
   });
   check('it is created without a target', loose.status === 201, JSON.stringify(loose.body).slice(0, 160));
   created.plans.push(loose.body.id);
@@ -253,6 +258,8 @@ try {
 } finally {
   section('cleanup');
   for (const id of created.plans) await pool.query('DELETE FROM monthly_plans WHERE id = $1', [id]);
+  await removeProject('agriculture');
+  await removeProject('mining');
   await pool.query("DELETE FROM users WHERE username LIKE 'zz-tgt-%'");
   console.log(`  removed ${created.plans.length} plans`);
   console.log(`\n${passed} passed, ${failed} failed`);

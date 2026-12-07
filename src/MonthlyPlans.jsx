@@ -3,7 +3,9 @@ import { BUSINESS_OPERATIONS, PRIMARY_OPERATIONS, isSupportOperation, operationN
 import { OTHER_CATEGORY, categoriesForOperation } from '../shared/categories.js';
 import { DAY_COLUMNS } from '../shared/dailyReport.js';
 import { displayLanguage, fill, useI18n } from './i18n.js';
-import { EvidenceList, EvidenceUpload, categoryLabel, trailActionLabel } from './ActivityReview.jsx';
+import { EvidenceList, EvidenceUpload, MIN_CORRECTION_NOTE, categoryLabel, trailActionLabel } from './ActivityReview.jsx';
+import { weeksOfMonth } from '../shared/weeks.js';
+import { isPlanProjectManager } from '../shared/planRoles.js';
 import { ActionIcon, DetailView, Fact, useBusy, useDialog } from './ui.jsx';
 import { DATE_STYLE, dateLocale, formatDate, formatUsd, todayLocal, formatDateTime } from './format.js';
 import { ExpensePanel } from './ExpensePanel.jsx';
@@ -42,7 +44,7 @@ const emptyObjective = { title: '', targetQuantity: '', targetUnit: '', supports
 // Director who has just come out of the meeting should be able to type what was
 // agreed and leave.
 const emptyPlan = {
-  operation: '', managerId: '', approvedBudget: '', category: '', objective: '',
+  operation: '', managerId: '', projectId: '', approvedBudget: '', category: '', objective: '',
   targetQuantity: '', targetUnit: '', expectedOutput: '',
   objectives: [{ ...emptyObjective }]
 };
@@ -92,7 +94,7 @@ const emptyActivity = {
 };
 
 export default function MonthlyPlans({
-  user, fetchJson, upload, onOpenFile, managers, people = [], rate = null, onStartWork, onOpenActivity,
+  user, fetchJson, upload, onOpenFile, managers, projects = [], people = [], rate = null, onStartWork, onOpenActivity,
   planId = null, onOpenPlan, onClosePlan, onChanged, onMessage, onError, startCreating = false
 }) {
   const { language, t } = useI18n();
@@ -268,6 +270,17 @@ export default function MonthlyPlans({
     () => managers.filter((manager) => worksIn(manager, chosenOperation)),
     [managers, chosenOperation]
   );
+  // The project the month is filed under. Its manager is the month's Project
+  // Manager when nobody is named (shared/planRoles.js), and a month filed under
+  // none cannot be worked at all -- so an operation's only project is chosen
+  // for the Director rather than left blank.
+  const projectOptions = useMemo(
+    () => projects.filter((project) => project.sector === chosenOperation),
+    [projects, chosenOperation]
+  );
+  const chosenProject = projectOptions.some((project) => project.id === newPlan.projectId)
+    ? newPlan.projectId
+    : (projectOptions.length === 1 ? projectOptions[0].id : '');
 
   // ---- actions, one at a time ------------------------------------------------
 
@@ -279,6 +292,7 @@ export default function MonthlyPlans({
           method: 'POST',
           body: JSON.stringify({
             operation: chosenOperation, month, managerId: newPlan.managerId || null,
+            projectId: chosenProject || null,
             // The agreed list. Blank trailing rows are dropped by the server, so
             // the spare line the form always shows never blocks a save.
             objectives: (newPlan.objectives || [])
@@ -633,7 +647,7 @@ export default function MonthlyPlans({
             <th>{t('app.businessOperation')}</th><th>{t('field.manager')}</th>
             <th>{t('monthly.approvedAllocation')}</th><th className="card-optional">{t('monthly.committed')}</th>
             <th>{t('monthly.totalSpent')}</th>
-            <th>{t('monthly.remainingBalance')}</th><th>{t('review.completedActivities')}</th>
+            <th>{t('review.completedActivities')}</th>
             <th className="card-optional">{t('monthly.workDone')}</th>
             <th className="card-optional">{t('review.expensesWithoutEvidence')}</th>
             <th className="card-optional">{t('review.missingEvidence')}</th>
@@ -645,10 +659,8 @@ export default function MonthlyPlans({
             <td data-label={t('field.manager')}>{plan.managerName || <span className="muted-cell">{t('table.unassigned')}</span>}</td>
             <td data-label={t('monthly.approvedAllocation')}>{formatUsd(plan.approvedBudget)}</td>
             <td className="card-optional" data-label={t('monthly.committed')}>{formatUsd(plan.committedBudget)}</td>
-            <td data-label={t('monthly.totalSpent')}>{formatUsd(plan.totalSpent)}</td>
-            {/* No budget set means no limit, not an overspend (BudgetCards). */}
-            <td data-label={t('monthly.remainingBalance')} className={plan.approvedBudget > 0 && plan.remainingBalance < 0 ? 'over-budget' : undefined}>
-              {plan.approvedBudget > 0 ? formatUsd(plan.remainingBalance) : <span className="muted-cell">{t('budget.noLimit')}</span>}</td>
+            {/* Red only past a set investment; none set means no limit. */}
+            <td data-label={t('monthly.totalSpent')} className={plan.approvedBudget > 0 && plan.remainingBalance < 0 ? 'over-budget' : undefined}>{formatUsd(plan.totalSpent)}</td>
             <td data-label={t('review.completedActivities')}>{plan.completedCount}/{plan.activityCount}</td>
             <td className="card-optional" data-label={t('monthly.workDone')}>{plan.workCount ? `${plan.workCompletedCount}/${plan.workCount}` : '—'}</td>
             <td data-label={t('review.expensesWithoutEvidence')} className={plan.expensesWithoutEvidence ? 'card-optional over-budget' : 'card-optional'}>
@@ -684,6 +696,7 @@ export default function MonthlyPlans({
               ...newPlan,
               operation: event.target.value,
               managerId: '',
+              projectId: '',
               category: '',
               objectives: (newPlan.objectives || [{ ...emptyObjective }]).map((row) => ({
                 ...row,
@@ -700,6 +713,20 @@ export default function MonthlyPlans({
               <option value="">{t('form.selectManager')}</option>
               {managerOptions.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
             </select>
+          </label>
+          <label className="form-field"><span>{t('monthly.project')}</span>
+            {/* Choosing the project brings its manager with it when none is
+                picked yet: they are the one who will plan its weeks. */}
+            <select required={projectOptions.length > 0} value={chosenProject} onChange={(event) => {
+              const project = projectOptions.find((item) => item.id === event.target.value);
+              const projectManager = project?.managerId && managerOptions.some((manager) => Number(manager.id) === Number(project.managerId))
+                ? String(project.managerId) : '';
+              setNewPlan({ ...newPlan, operation: chosenOperation, projectId: event.target.value, managerId: newPlan.managerId || projectManager });
+            }}>
+              <option value="">{t('monthly.chooseProject')}</option>
+              {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select>
+            {!projectOptions.length && <small className="field-hint">{t('monthly.noProjectInOperation')}</small>}
           </label>
         </div>
 
@@ -798,6 +825,7 @@ export default function MonthlyPlans({
       <PlanDetail
         key={detail.plan.id}
         detail={detail}
+        projects={projects}
         user={user}
         isDirector={isDirector}
         language={language}
@@ -1828,8 +1856,215 @@ function PlannedActivity({
   </article>;
 }
 
+// ---- the month in weeks --------------------------------------------------------
+//
+// The project manager breaks the month into calendar weeks (Monday to Sunday,
+// shared/weeks.js) and asks the Director for each week's money, objective by
+// objective. The Director approves (the amount asked, or less) or refuses with
+// a reason. Once a month has any week planned, the money approved for a week is
+// the limit on the costs recorded in it -- the server refuses the rest
+// (WEEK_OVER_BUDGET) -- so this section says that in plain words.
+
+const WEEK_TONES = { Pending: 'tone-waiting', Approved: 'tone-done', Refused: 'tone-stopped' };
+
+function emptyWeekForm(objectives, week = null) {
+  return {
+    notes: week?.notes || '',
+    lines: objectives.map((objective) => {
+      const line = week?.items?.find((item) => item.objectiveId === objective.id);
+      return {
+        objectiveId: objective.id,
+        targetQuantity: line?.targetQuantity === null || line?.targetQuantity === undefined ? '' : String(line.targetQuantity),
+        amount: line ? String(line.amount) : '',
+        notes: line?.notes || ''
+      };
+    })
+  };
+}
+
+function WeekForm({ objectives, weeks, week, t, busy, onSave, onCancel }) {
+  const [form, setForm] = useState(() => emptyWeekForm(objectives, week));
+  const setLine = (index, field, value) => setForm({
+    ...form, lines: form.lines.map((line, at) => (at === index ? { ...line, [field]: value } : line))
+  });
+  const total = form.lines.reduce((sum, line) => sum + (Number(line.amount) > 0 ? Math.round(Number(line.amount) * 100) : 0), 0) / 100;
+  // What is still free to plan of each objective: its target less what the
+  // other weeks already aim at. Said beside the box, so the refusal is rare.
+  const plannedElsewhere = (objectiveId) => weeks
+    .filter((other) => other.id !== week?.id)
+    .flatMap((other) => other.items)
+    .filter((item) => item.objectiveId === objectiveId && item.targetQuantity !== null)
+    .reduce((sum, item) => sum + item.targetQuantity, 0);
+
+  return <form className="decision-form week-form" onSubmit={(event) => {
+    event.preventDefault();
+    onSave({
+      notes: form.notes.trim(),
+      items: form.lines.filter((line) => line.targetQuantity !== '' || line.amount !== '' || line.notes.trim())
+        .map((line) => ({ ...line, notes: line.notes.trim() }))
+    });
+  }}>
+    <p className="field-hint">{t('week.formHint')}</p>
+    {objectives.map((objective, index) => {
+      const line = form.lines[index];
+      const free = objective.targetQuantity === null ? null
+        : Math.max(0, Math.round((objective.targetQuantity - plannedElsewhere(objective.id)) * 100) / 100);
+      return <fieldset className="week-line" key={objective.id}>
+        <legend>{objective.title}</legend>
+        <div className="form-grid">
+          {objective.targetQuantity !== null && <label className="form-field"><span>{fill(t('week.quantityIn'), { unit: objective.targetUnit })}</span>
+            <input type="number" inputMode="decimal" min="0" step="0.01" value={line.targetQuantity}
+              onChange={(event) => setLine(index, 'targetQuantity', event.target.value)} />
+            <small className="field-hint">{fill(t('week.freeToPlan'), { amount: free, unit: objective.targetUnit })}</small>
+          </label>}
+          <label className="form-field"><span>{t('week.amount')} (USD)</span>
+            <input type="number" inputMode="decimal" min="0" step="0.01" value={line.amount}
+              onChange={(event) => setLine(index, 'amount', event.target.value)} />
+          </label>
+          <label className="form-field form-field-wide"><span>{t('week.lineNotes')}</span>
+            <input maxLength="2000" value={line.notes} onChange={(event) => setLine(index, 'notes', event.target.value)} />
+          </label>
+        </div>
+      </fieldset>;
+    })}
+    <label className="form-field form-field-wide"><span>{t('field.notes')}</span>
+      <textarea rows="2" maxLength="4000" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+    </label>
+    <p className="week-total"><strong>{t('week.totalAsked')}: {formatUsd(total)}</strong></p>
+    <div className="form-submit-bar">
+      <button className="secondary-btn" type="button" disabled={busy} onClick={onCancel}>{t('action.cancel')}</button>
+      <button className="primary-btn" type="submit" disabled={busy}>{t('week.send')}</button>
+    </div>
+  </form>;
+}
+
+function WeeklyPlans({ plan, objectives, weeks = [], isDirector, canPlan, t, language, fetchJson, onReload, onError, onMessage }) {
+  const dialog = useDialog();
+  const [busy, run] = useBusy();
+  // Which week's form is open: its Monday.
+  const [editing, setEditing] = useState(null);
+  const calendar = weeksOfMonth(plan.month);
+  const byStart = new Map(weeks.map((week) => [week.weekStart, week]));
+  const open = plan.status !== 'Closed';
+
+  const save = (weekStart, existing, body) => run(async () => {
+    try {
+      await fetchJson(existing
+        ? `/api/monthly-plans/${plan.id}/weeks/${existing.id}`
+        : `/api/monthly-plans/${plan.id}/weeks`, {
+        method: existing ? 'PUT' : 'POST',
+        body: JSON.stringify({ ...body, weekStart })
+      });
+      setEditing(null);
+      onMessage(t('week.sent'));
+      await onReload();
+    } catch (saveError) { onError(saveError.message); }
+  });
+
+  const remove = (week) => run(async () => {
+    const confirmed = await dialog.confirm({
+      title: t('week.remove'), message: t('week.removeConfirm'), confirmLabel: t('week.remove'), danger: true
+    });
+    if (!confirmed) return;
+    try {
+      await fetchJson(`/api/monthly-plans/${plan.id}/weeks/${week.id}`, { method: 'DELETE' });
+      await onReload();
+    } catch (removeError) { onError(removeError.message); }
+  });
+
+  const decide = (week, approve) => run(async () => {
+    let body;
+    if (approve) {
+      const typed = await dialog.prompt({
+        title: t('week.approveTitle'),
+        message: fill(t('week.approvePrompt'), { amount: formatUsd(week.requestedAmount) }),
+        label: `${t('week.amountToApprove')} (USD)`,
+        initialValue: String(week.requestedAmount),
+        required: true,
+        confirmLabel: t('approval.approve')
+      });
+      if (typed === null) return;
+      const amount = Number(String(typed).replace(/[,\s$]/g, ''));
+      if (!Number.isFinite(amount) || amount < 0) { onError(t('week.badAmount')); return; }
+      body = { approve: true, amount };
+    } else {
+      const note = await dialog.prompt({
+        title: t('week.refuseTitle'),
+        label: t('field.reason'),
+        required: true,
+        multiline: true,
+        minLength: MIN_CORRECTION_NOTE,
+        confirmLabel: t('week.refuse')
+      });
+      if (note === null) return;
+      body = { approve: false, note };
+    }
+    try {
+      await fetchJson(`/api/monthly-plans/${plan.id}/weeks/${week.id}/decision`, { method: 'POST', body: JSON.stringify(body) });
+      onMessage(approve ? t('week.approved') : t('week.refused'));
+      await onReload();
+    } catch (decideError) { onError(decideError.message); }
+  });
+
+  return <section className="weekly-plans" id="weekly-plans">
+    <h3 className="form-section-title">{t('week.title')}</h3>
+    <p className="field-hint">{weeks.length ? t('week.limitHint') : canPlan ? t('week.introHint') : t('week.noneYet')}</p>
+    <div className="week-list">{calendar.map((slot) => {
+      const week = byStart.get(slot.start) || null;
+      const label = fill(t('week.label'), {
+        number: slot.number, from: formatDate(slot.from, language), to: formatDate(slot.to, language)
+      });
+      if (editing === slot.start) {
+        return <div className="week-card editing" key={slot.start}>
+          <strong>{label}</strong>
+          <WeekForm objectives={objectives} weeks={weeks} week={week} t={t} busy={busy}
+            onCancel={() => setEditing(null)} onSave={(body) => save(slot.start, week, body)} />
+        </div>;
+      }
+      return <div className={`week-card${week ? '' : ' week-empty'}`} key={slot.start}>
+        <div className="week-head">
+          <strong>{label}</strong>
+          {week ? <span className={`status-badge ${WEEK_TONES[week.status] || ''}`}>{t(`week.status.${week.status}`)}</span>
+            : <span className="muted-cell">{t('week.notPlanned')}</span>}
+        </div>
+        {week && <>
+          <ul className="week-lines">{week.items.map((item) => <li key={item.id}>
+            <span>{item.title}</span>
+            {item.targetQuantity !== null && <small>{fill(t('week.doneOfPlanned'), { done: item.done, planned: item.targetQuantity, unit: item.unit })}</small>}
+            <small>{formatUsd(item.amount)}</small>
+            {item.notes && <small className="justification">{item.notes}</small>}
+          </li>)}</ul>
+          {week.notes && <p className="detail-notes">{week.notes}</p>}
+          <div className="detail-facts week-money">
+            <Fact label={t('week.asked')} value={formatUsd(week.requestedAmount)} />
+            <Fact label={t('week.approvedForWeek')} value={week.approvedAmount === null ? '—' : formatUsd(week.approvedAmount)} />
+            <Fact label={t('week.spentThisWeek')} value={formatUsd(week.spent)} />
+            <Fact label={t('week.leftThisWeek')} value={formatUsd(week.remaining)} />
+          </div>
+          {week.status === 'Refused' && week.decisionNote && <p className="next-step next-step-stopped">
+            <strong>{t('week.refusedBecause')}</strong> <span>&ldquo;{week.decisionNote}&rdquo;</span>
+          </p>}
+          {week.status === 'Approved' && week.decisionNote && <p className="detail-notes admin-note">&ldquo;{week.decisionNote}&rdquo;</p>}
+          {week.status === 'Pending' && week.approvedAmount !== null && <p className="field-hint">
+            {fill(t('week.stillInForce'), { amount: formatUsd(week.approvedAmount) })}</p>}
+        </>}
+        <div className="button-row">
+          {canPlan && open && <button className={week ? 'secondary-btn' : 'primary-btn'} type="button" disabled={busy}
+            onClick={() => setEditing(slot.start)}>{week ? t('week.change') : t('week.plan')}</button>}
+          {canPlan && open && week && week.approvedAmount === null && <button className="danger-btn outlined" type="button"
+            disabled={busy} onClick={() => remove(week)}>{t('week.remove')}</button>}
+          {isDirector && open && week?.status === 'Pending' && <>
+            <button className="primary-btn" type="button" disabled={busy} onClick={() => decide(week, true)}>{t('approval.approve')}</button>
+            <button className="danger-btn outlined" type="button" disabled={busy} onClick={() => decide(week, false)}>{t('week.refuse')}</button>
+          </>}
+        </div>
+      </div>;
+    })}</div>
+  </section>;
+}
+
 function PlanDetail({
-  detail, user, isDirector, language, t, busy, managers = [], people = [], rate = null, activityForm, setActivityForm,
+  detail, user, isDirector, language, t, busy, managers = [], projects = [], people = [], rate = null, activityForm, setActivityForm,
   workForms = {}, setWorkForms, onAddWork, onStartWork, onOpenActivity,
   onStartMonth, onReportDay, onRemoveDay, onCorrectDay, onUploadDayProof,
   fetchJson, upload, onOpenFile, onReload, onError, onMessage,
@@ -1846,6 +2081,7 @@ function PlanDetail({
   });
   const planSettings = (source) => ({
     managerId: source.managerId ? String(source.managerId) : '',
+    projectId: source.projectId || '',
     notes: source.notes || '',
     category: source.category || '',
     objective: source.objective || '',
@@ -1859,7 +2095,7 @@ function PlanDetail({
   // Re-read after a save, so the form shows what was actually stored.
   useEffect(() => {
     setSettings(planSettings(plan));
-  }, [plan.managerId, plan.notes, plan.category, plan.objective, plan.approvedBudget,
+  }, [plan.managerId, plan.projectId, plan.notes, plan.category, plan.objective, plan.approvedBudget,
     plan.targetQuantity, plan.targetUnit, plan.expectedOutput]);
 
   const isPlanManager = !isDirector && plan.managerId === user.id;
@@ -1868,21 +2104,22 @@ function PlanDetail({
   // confirmed the plan and the budget it runs on. The Director can do it too --
   // covering for a manager is part of running the month.
   const canAssignWork = open && ['Confirmed', 'In Progress'].includes(plan.status) && (isDirector || isPlanManager);
-  // The month belongs to the business operation, and the manager of that
-  // operation works it. Naming somebody on the plan narrows it to them; leaving
-  // it blank leaves it to whoever runs the operation.
+  // The month's Project Manager works it: the manager named on it, or else the
+  // manager of the project it is filed under -- the same rule the server checks
+  // (shared/planRoles.js). A month under no project has no Project Manager.
   //
   // The Director is deliberately NOT included: they read the month, they do not
-  // record days in it. Mirrors the refusal in POST /:id/reports, so the Director
-  // is never shown a form the server would turn down.
-  const canWorkMonth = user.role === 'manager'
-    && (plan.managerId === null || Number(plan.managerId) === Number(user.id));
+  // record days in it. Neither is the General Manager, a team member or another
+  // manager of the operation, so nobody is shown a form the server turns down.
+  const canWorkMonth = isPlanProjectManager(user, plan);
   // Who a day's work can be handed to: this operation's managers and its team
   // members. Somebody covering every operation belongs in every list. Falling
   // back to the managers list keeps the form usable if /api/people failed.
   const workPeople = (people.length ? people : managers)
     .filter((person) => worksIn(person, plan.operation));
   const operationManagers = managers.filter((manager) => worksIn(manager, plan.operation) || manager.id === plan.managerId);
+  // The projects this month can be filed under: its own operation's.
+  const operationProjects = projects.filter((project) => project.sector === plan.operation || project.id === plan.projectId);
   // The Director reviews the whole month. A manager is shown the activities that
   // were planned for THEM -- another manager's work in the same operation is
   // theirs to read on the register, not to record progress against here.
@@ -1890,6 +2127,7 @@ function PlanDetail({
 
   const settingsChanges = {};
   if ((settings.managerId || '') !== (plan.managerId ? String(plan.managerId) : '')) settingsChanges.managerId = settings.managerId ? Number(settings.managerId) : null;
+  if ((settings.projectId || '') !== (plan.projectId || '')) settingsChanges.projectId = settings.projectId || null;
   if (settings.notes.trim() !== (plan.notes || '')) settingsChanges.notes = settings.notes.trim();
   if (settings.category !== (plan.category || '')) settingsChanges.category = settings.category;
   if (settings.objective.trim() !== (plan.objective || '')) settingsChanges.objective = settings.objective.trim();
@@ -1917,9 +2155,17 @@ function PlanDetail({
             ? ` · ${fill(t('plan.assignedBy'), { name: plan.assignedByName, date: new Date(plan.assignedAt).toLocaleDateString(dateLocale(language), DATE_STYLE) })}`
             : plan.confirmedByName ? ` · ${t('monthly.planStatus.Confirmed')}: ${plan.confirmedByName}` : ''}
         </span>
+        <span>{t('monthly.project')}: {plan.projectName || '—'}</span>
       </div>
       <button className="text-btn hide-on-sheet" type="button" onClick={onClose}>{t('action.close')}</button>
     </div>
+
+    {/* A month filed under no project has no Project Manager: nobody can plan
+        its weeks or record its days until the Director chooses the project. */}
+    {!plan.projectId && open && <div className="empty-state load-issue">
+      <strong>{t('monthly.noProjectTitle')}</strong>
+      <span>{isDirector ? t('monthly.noProjectDirector') : t('monthly.noProjectManager')}</span>
+    </div>}
 
     {/* What the month is, before any figure about it: the objective the Director
         wrote, which is the work itself and not a heading over a list of tasks. */}
@@ -2007,6 +2253,22 @@ function PlanDetail({
     {isDirector && plan.objective && <p className="detail-notes"><strong>{t('monthly.objectives')}:</strong> {plan.objective}</p>}
     {isDirector && plan.notes && <p className="detail-notes">{plan.notes}</p>}
 
+    {/* The month in weeks: the project manager plans each week from the
+        month's objectives and asks for its money; the Director decides it. */}
+    {(detail.objectives || []).length > 0 && plan.status !== 'Draft' && <WeeklyPlans
+      plan={plan}
+      objectives={detail.objectives || []}
+      weeks={detail.weeks || []}
+      isDirector={isDirector}
+      canPlan={canWorkMonth && !['Submitted', 'Accepted'].includes(report?.status)}
+      t={t}
+      language={language}
+      fetchJson={fetchJson}
+      onReload={onReload}
+      onError={onError}
+      onMessage={onMessage}
+    />}
+
     {/* The month, opened for work. This is the main thing on the page now: the
         manager starts it here and reports each day here, without leaving. */}
     <MonthWorkspace
@@ -2083,8 +2345,6 @@ function PlanDetail({
     {activities.length > 0 && plan.approvedBudget > 0 && rate?.id && rate.rwfPerUsd > 0 && <p className="field-hint">
       {t('money.todayRate')}: {t('budget.approved')} {formatLocal(plan.approvedBudget * rate.rwfPerUsd, 'RWF')}
       {rate.cdfPerUsd > 0 && <>{' · '}{formatLocal(plan.approvedBudget * rate.cdfPerUsd, 'CDF')}</>}
-      {' · '}{t('budget.remaining')} {formatLocal(plan.remainingBalance * rate.rwfPerUsd, 'RWF')}
-      {rate.cdfPerUsd > 0 && <>{' · '}{formatLocal(plan.remainingBalance * rate.cdfPerUsd, 'CDF')}</>}
     </p>}
 
     {/* Section 2: the Director confirms the plan, which records the allocation
@@ -2121,6 +2381,12 @@ function PlanDetail({
           <select value={settings.managerId} onChange={(event) => setSettings({ ...settings, managerId: event.target.value })}>
             <option value="">{t('form.selectManager')}</option>
             {operationManagers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+          </select>
+        </label>
+        <label className="form-field"><span>{t('monthly.project')}</span>
+          <select value={settings.projectId} onChange={(event) => setSettings({ ...settings, projectId: event.target.value })}>
+            <option value="">{t('monthly.chooseProject')}</option>
+            {operationProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
         </label>
         {/* The budget for the month. Changing it once the month is running asks
@@ -2247,7 +2513,6 @@ function PlanDetail({
         </span>} />
         <Fact label={t('monthly.approvedAllocation')} value={formatUsd(report.approvedBudget)} />
         <Fact label={t('monthly.totalSpent')} value={formatUsd(report.totalSpent)} />
-        <Fact label={t('monthly.remainingBalance')} value={formatUsd(report.remainingBalance)} />
         <Fact label={t('review.completedActivities')} value={report.completedActivities} />
         <Fact label={t('review.pendingActivities')} value={report.incompleteActivities} />
         <Fact label={t('evidence.payment')} value={report.paymentEvidenceCount} />

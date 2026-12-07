@@ -213,7 +213,7 @@ try {
   // ---- planned work: month confirmation, refusal and deletion -----------------
   section('Planned work follows its month');
   const plan = await post(admin, '/api/monthly-plans', {
-    operation: 'farming', month: MONTH, managerId: farming.id,
+    operation: 'farming', month: MONTH, managerId: farming.id, projectId: PROJECT_IDS.farming,
     // The Director's own figure for the month; everything below has to fit in it.
     approvedBudget: 1000, category: 'Planned work', objective: 'ZZTEST month objectives.'
   });

@@ -51,15 +51,12 @@ export function BudgetCards({ approved, spent, remaining: given = undefined, unb
       <strong>{hasBudget ? formatUsd(approved) : t('budget.noneSet')}</strong>
       <small>{t('budget.approvedHint')}</small>
     </div>
-    <div className="budget-card">
+    {/* Only two figures: what was planned and what was used. No remainder is
+        shown; going past the investment is still said in words. */}
+    <div className={`budget-card${over ? ' budget-card-over' : ''}`}>
       <span>{t('budget.spent')}</span>
       <strong>{formatUsd(spent || 0)}</strong>
-      <small>{t('budget.spentHint')}</small>
-    </div>
-    <div className={`budget-card${over ? ' budget-card-over' : ''}`}>
-      <span>{t('budget.remaining')}</span>
-      <strong>{remaining === null ? t('budget.noLimit') : formatUsd(remaining)}</strong>
-      <small>{remaining === null ? t('budget.noLimitHint') : over ? fill(t('budget.overWarning'), { amount: formatUsd(Math.abs(remaining)) }) : t('budget.remainingHint')}</small>
+      <small>{over ? fill(t('budget.overWarning'), { amount: formatUsd(Math.abs(remaining)) }) : t('budget.spentHint')}</small>
     </div>
     {hasBudget && Number(unbudgeted) > 0 && <p className="field-hint budget-cards-note">{fill(t('budget.unbudgetedNote'), { amount: formatUsd(unbudgeted) })}</p>}
   </div>;
@@ -157,7 +154,7 @@ export function MonthTrend({ fetchJson, reloadKey, query = '' }) {
       {data?.months?.some((m) => m.plans > 0) ? <div className="table-wrap"><table className="card-table progress-trend">
         <thead><tr>
           <th>{t('monthly.month')}</th><th>{t('progress.workDone')}</th>
-          <th>{t('budget.approved')}</th><th>{t('budget.spent')}</th><th>{t('budget.remaining')}</th>
+          <th>{t('budget.approved')}</th><th>{t('budget.spent')}</th>
         </tr></thead>
         <tbody>{data.months.map((m) => <tr key={m.month}>
           <td className="card-title-cell"><strong>{label(m.month)}</strong></td>
@@ -166,9 +163,8 @@ export function MonthTrend({ fetchJson, reloadKey, query = '' }) {
             : m.percent === null ? <span className="muted-cell">{t('plan.notCounted')}</span>
               : <span className="trend-cell"><Bar percent={m.percent} label={fill(t('progress.barLabel'), { percent: m.percent })} /> {m.percent}%</span>}</td>
           <td data-label={t('budget.approved')}>{m.plans ? (m.approved > 0 ? formatUsd(m.approved) : t('budget.noneSet')) : '—'}</td>
-          <td data-label={t('budget.spent')}>{m.plans ? formatUsd(m.spent) : '—'}</td>
-          <td data-label={t('budget.remaining')}>{!m.plans || m.remaining === null ? '—'
-            : <span className={m.remaining < 0 ? 'over-budget' : undefined}>{formatUsd(m.remaining)}{m.remaining < 0 ? ` (${t('progress.over')})` : ''}</span>}</td>
+          <td data-label={t('budget.spent')}>{!m.plans ? '—'
+            : <span className={m.remaining !== null && m.remaining < 0 ? 'over-budget' : undefined}>{formatUsd(m.spent)}{m.remaining !== null && m.remaining < 0 ? ` (${t('progress.over')})` : ''}</span>}</td>
         </tr>)}</tbody>
       </table></div> : <div className="empty-state"><strong>{t('progress.noHistory')}</strong></div>}
     </State>

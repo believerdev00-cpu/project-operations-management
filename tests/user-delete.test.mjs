@@ -159,7 +159,9 @@ try {
   // month -- same targets, same progress -- with no replacement step.
   const leaver = await account('zz-del-leaver', 'ZZ Del Leaver', 'manager', 'farming');
   await pool.query("DELETE FROM monthly_plans WHERE sector IN ('farming', 'agriculture') AND month = '2093-03-01'");
-  const farmMonth = await post(admin, '/api/monthly-plans', { operation: 'farming', month: '2093-03', managerId: leaver.id, approvedBudget: 500,
+  // Filed under a Farming project, so the month has a Project Manager.
+  const farmProject = await createProject('farming', { managerId: leaver.id, name: 'ZZTEST hand-over farm' });
+  const farmMonth = await post(admin, '/api/monthly-plans', { operation: 'farming', month: '2093-03', managerId: leaver.id, projectId: farmProject, approvedBudget: 500,
     objectives: [{ title: 'ZZTEST plant 10 rows', targetQuantity: 10, targetUnit: 'rows' }] });
   if (farmMonth.status !== 201) throw new Error(`plan: ${farmMonth.status} ${farmMonth.body.message}`);
   plansMade.push(farmMonth.body.id);
@@ -235,6 +237,7 @@ try {
   // Everything this suite wrote, under any username it ended up with.
   for (const id of plansMade) await pool.query('DELETE FROM monthly_plans WHERE id = $1', [id]);
   if (projectMade) await removeProject('mining');
+  await removeProject('farming');
   if (created.length) {
     await pool.query('DELETE FROM boutique_cash_sessions WHERE opened_by = ANY($1::int[])', [created]);
     await pool.query("DELETE FROM organization_history WHERE subject_user_id = ANY($1::int[]) OR subject_name LIKE 'ZZ Del %'", [created]);

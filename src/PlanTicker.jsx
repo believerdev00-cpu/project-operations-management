@@ -13,6 +13,7 @@
 // twice so the loop has no gap; screen readers hear it once.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { operationName, worksIn } from '../shared/businessOperations.js';
+import { isPlanProjectManager } from '../shared/planRoles.js';
 import { fill, useI18n } from './i18n.js';
 import { objectiveState, planName } from './Home.jsx';
 
@@ -53,7 +54,7 @@ export default function PlanTicker({ user, fetchJson, reloadKey, onOpenPlan }) {
       .then((result) => {
         if (request !== latest.current) return;
         setPlans((result.operations || []).filter((plan) => worksIn(user, plan.operation)
-          && (plan.managerId === null || plan.managerId === undefined || Number(plan.managerId) === Number(user.id))
+          && isPlanProjectManager(user, plan)
           && plan.objectives?.length > 0));
       })
       // The strip is a reminder, not the plan: if it cannot load it simply

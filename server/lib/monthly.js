@@ -8,6 +8,7 @@
 // There is no transaction, wallet, transfer or gateway anywhere in this module.
 
 import { hasFullScope, isAdmin, withinScope } from './http.js';
+import { isPlanProjectManager } from '../../shared/planRoles.js';
 
 // 'YYYY-MM' as the browser sends it, to the first of that month as the column
 // stores it. Built from the parts rather than through Date, which would read a
@@ -76,22 +77,30 @@ export function isPlanManager(user, plan) {
   return !isAdmin(user) && plan.manager_id !== null && Number(plan.manager_id) === Number(user.id);
 }
 
-// Who may work this month and report against it.
+// Who may work this month and report against it: its Project Manager (see
+// shared/planRoles.js -- the manager named on it, or else the manager of the
+// project it is filed under, and nobody while it is filed under no project),
+// within the operations the account may read at all.
 //
-// The month belongs to a business operation, and the manager of that operation
-// is responsible for it -- that relationship already exists on the account and
-// is what decides whose portal the plan appears in, so it decides who may work
-// it too. Naming a manager on the plan narrows it to that person; leaving it
-// blank leaves the month to whoever manages the operation, which is the normal
-// case and no longer means "nobody can touch it".
+// It used to be "any manager of the operation when nobody is named", which let
+// a manager of another project in the same operation -- or a manager covering
+// every operation -- record days and ask for weekly money on a project that is
+// not theirs.
 //
-// The Director may report on a manager's behalf: covering for somebody is part
-// of running the operations, and every row records who submitted it.
+// The Director may still report on a manager's behalf: covering for somebody is
+// part of running the operations, and every row records who submitted it. The
+// routes that are the Project Manager's alone (the weekly plans and their money
+// requests) refuse the Director separately, because the Director decides them.
+// The row must come from SELECT_PLAN, which carries project_manager_id.
 export function canWorkPlan(user, plan) {
   if (isAdmin(user)) return true;
   if (user.role !== 'manager') return false;
   if (!canReadPlan(user, plan)) return false;
-  return plan.manager_id === null || Number(plan.manager_id) === Number(user.id);
+  return isPlanProjectManager(user, {
+    managerId: plan.manager_id ?? null,
+    projectId: plan.project_id ?? null,
+    projectManagerId: plan.project_manager_id ?? null
+  });
 }
 
 // Recording a spend is the manager's act on their own assigned work. The

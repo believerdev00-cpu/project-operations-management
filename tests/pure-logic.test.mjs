@@ -23,9 +23,10 @@ import { formatWorkbookNote, parseWorkbookNote, readableNote } from '../shared/w
 
 import assert from 'node:assert/strict';
 import {
-  activityRemaining, cents, fitsBudget, fitsRemaining, fromCents,
+  activityRemaining, canWorkPlan, cents, fitsBudget, fitsRemaining, fromCents,
   objectiveProgress, planProgress, uncommitted
 } from '../server/lib/monthly.js';
+import { isPlanProjectManager } from '../shared/planRoles.js';
 import { derive, validate } from '../server/lib/objectiveForm.js';
 import {
   PRIMARY_OPERATION_IDS, TRIPS_OPERATION, isPrimaryOperation,
@@ -639,6 +640,65 @@ check('readableNote leaves the import tail off and every other note alone', () =
   assert.equal(readableNote('plain note'), 'plain note');
   assert.equal(readableNote(null), '');
 });
+
+// ---- who is a month's Project Manager ---------------------------------------
+// One rule for the screen (shared/planRoles.js) and the server (canWorkPlan):
+// the manager named on the plan, or else the manager of the project it is filed
+// under -- and nobody at all while it is filed under no project.
+{
+  const pm = { id: 10, role: 'manager', sector: 'mining', operations: ['mining'] };
+  const otherPm = { id: 11, role: 'manager', sector: 'mining', operations: ['mining'] };
+  const everyOperation = { id: 12, role: 'manager', sector: 'mining', operations: ['mining'], coversAllSectors: true };
+  const farmPm = { id: 13, role: 'manager', sector: 'farming', operations: ['farming'] };
+  const director = { id: 1, role: 'super-admin' };
+  const gm = { id: 2, role: 'general-manager' };
+  const staff = { id: 3, role: 'staff', sector: 'mining', operations: ['mining'] };
+  const partner = { id: 4, role: 'partner' };
+  // The browser's shape and the server's row for the same month.
+  const month = (managerId, projectId, projectManagerId) => ({
+    json: { operation: 'mining', managerId, projectId, projectManagerId },
+    row: { sector: 'mining', manager_id: managerId, project_id: projectId, project_manager_id: projectManagerId }
+  });
+  const both = (user, plan) => ({ screen: isPlanProjectManager(user, plan.json), server: canWorkPlan(user, plan.row) });
+
+  check('the named manager is the Project Manager', () => {
+    const plan = month(10, 'PRJ-A', 11);
+    assert.deepEqual(both(pm, plan), { screen: true, server: true });
+    assert.deepEqual(both(otherPm, plan), { screen: false, server: false }, 'the project\'s own manager does not override the name');
+  });
+  check('nobody named: the project\'s manager, and only them', () => {
+    const plan = month(null, 'PRJ-A', 10);
+    assert.deepEqual(both(pm, plan), { screen: true, server: true });
+    assert.deepEqual(both(otherPm, plan), { screen: false, server: false }, 'another manager of the same operation');
+    assert.deepEqual(both(everyOperation, plan), { screen: false, server: false }, 'a manager covering every operation');
+    assert.deepEqual(both(farmPm, plan), { screen: false, server: false }, 'a manager of another operation');
+  });
+  check('a month under no project has no Project Manager', () => {
+    assert.deepEqual(both(pm, month(10, null, null)), { screen: false, server: false }, 'even the named manager');
+    assert.deepEqual(both(pm, month(null, null, null)), { screen: false, server: false });
+  });
+  check('a project with no manager and nobody named: nobody', () => {
+    assert.deepEqual(both(pm, month(null, 'PRJ-A', null)), { screen: false, server: false });
+  });
+  check('the General Manager, team members and partners never work a month', () => {
+    const plan = month(null, 'PRJ-A', 10);
+    for (const user of [gm, staff, partner]) {
+      assert.deepEqual(both(user, plan), { screen: false, server: false }, user.role);
+    }
+    // Not even when their id is the one on the plan.
+    assert.deepEqual(both(gm, month(2, 'PRJ-A', 2)), { screen: false, server: false });
+  });
+  check('the Director is never the Project Manager, but may still cover a day', () => {
+    const plan = month(null, 'PRJ-A', 10);
+    assert.equal(isPlanProjectManager(director, plan.json), false);
+    assert.equal(canWorkPlan(director, plan.row), true);
+  });
+  check('ids compare as numbers either side', () => {
+    assert.equal(isPlanProjectManager(pm, { managerId: '10', projectId: 'PRJ-A' }), true);
+    assert.equal(isPlanProjectManager(pm, { managerId: null, projectId: 'PRJ-A', projectManagerId: '10' }), true);
+    assert.equal(isPlanProjectManager(null, { managerId: 10, projectId: 'PRJ-A' }), false);
+  });
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

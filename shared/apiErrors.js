@@ -21,9 +21,14 @@ export const API_ERROR_CODES = [
   'NOT_YOUR_PLAN', 'PLAN_NOT_CONFIRMED', 'PLAN_CLOSED', 'DAY_REQUIRED', 'DAY_OUTSIDE_MONTH',
   'BAD_QUANTITY', 'BAD_COST', 'EMPTY_REPORT', 'OBJECTIVE_REQUIRED', 'OVER_TARGET',
   'OVER_BUDGET', 'OVER_MONTHLY_BUDGET', 'OVER_ACTIVITY_BUDGET',
+  // Weekly plans: a cost past the week's approved money, weeks asking past the
+  // month's budget, a week aiming past an objective's target.
+  'WEEK_OVER_BUDGET', 'WEEKS_OVER_MONTH', 'WEEK_OVER_TARGET',
+  // A month filed under no project has no Project Manager to work it.
+  'PLAN_WITHOUT_PROJECT',
   // The shop's stock.
   'INSUFFICIENT_STOCK', 'COUNT_ABOVE_SHELF', 'PRODUCT_EXISTS', 'DIRECTOR_ONLY'
 ];
 
 // The refusals whose `remaining` is money, shown as dollars.
-export const MONEY_ERROR_CODES = ['OVER_BUDGET', 'OVER_MONTHLY_BUDGET', 'OVER_ACTIVITY_BUDGET'];
+export const MONEY_ERROR_CODES = ['OVER_BUDGET', 'OVER_MONTHLY_BUDGET', 'OVER_ACTIVITY_BUDGET', 'WEEK_OVER_BUDGET', 'WEEKS_OVER_MONTH'];

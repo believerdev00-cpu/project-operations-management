@@ -91,7 +91,7 @@ try {
   // ---- 1 + 2. the Director creates and assigns the month -------------------
   section('1-2. Admin creates a monthly plan and assigns it to Manager A');
   const made = await post(admin, '/api/monthly-plans', {
-    operation: 'mining', month: MONTH, managerId: managerA.id,
+    operation: 'mining', month: MONTH, managerId: managerA.id, projectId: 'ZZAP-P1',
     approvedBudget: 2000, notes: 'Visit the ABC site first. Photograph every visit.',
     objectives: [
       { title: 'Site visits', targetQuantity: 10, targetUnit: 'visits', deadline: day(31) },
@@ -285,6 +285,9 @@ try {
     [managerB.id]
   );
   created.projects.push('ZZAP-P2');
+  // Filed under it, so the month has a Project Manager (shared/planRoles.js).
+  const filed2 = await patch(admin, `/api/monthly-plans/${plan2.body.id}`, { projectId: 'ZZAP-P2' });
+  check('  filed under Manager B\'s project', filed2.status === 200, filed2.body);
   const planned = await post(admin, `/api/monthly-plans/${plan2.body.id}/activities`, {
     activity: 'ZZTEST Clear the north field', category: 'Planting and sowing',
     description: 'Clear and plough the north field before planting.', approvedBudget: 200, priority: 'High', deadline: day(15)

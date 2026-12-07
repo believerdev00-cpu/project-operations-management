@@ -40,7 +40,7 @@ import ActivityReview, {
   deadlineNote, formatDate, statusTone
 } from './ActivityReview.jsx';
 import { DATE_STYLE, dateLocale, formatUsd, formatDateTime } from './format.js';
-import {
+import { PasswordInput,
   ALL_OPERATIONS, DetailView, DialogProvider, ErrorBoundary, MINIMUM_PASSWORD_LENGTH, OperationChecks, PHONE_QUERY, buildHash, trapFocus, useBusy, useDialog,
   useHashRoute, useMediaQuery, useScrollLock
 } from './ui.jsx';
@@ -479,7 +479,7 @@ function LoginScreen({ notice, onSignedIn }) {
     <p>{t('auth.signInBlurb')}</p>
     {notice && <div className="notice-banner" role="status">{notice}</div>}
     <label>{t('auth.username')}<input required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck="false" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
-    <label>{t('auth.password')}<input required type="password" autoComplete="current-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></label>
+    <label>{t('auth.password')}<PasswordInput required autoComplete="current-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></label>
     <button className="primary-btn full-width" type="submit" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.signIn')}</button>
     {error && <div className="error-state" role="alert">{error}</div>}
   </form></div>;
@@ -542,8 +542,8 @@ function AcceptInvitationScreen({ inviteToken, onSignedIn, onCancel }) {
     </> : !invite ? <div className="loading-state"><span className="spinner" />{t('app.loading')}</div> : <>
       <h1>{fill(t('invite.title'), { name: invite.name })}</h1>
       <p>{fill(t('invite.blurb'), { username: invite.username })}</p>
-      <label>{t('dialog.newPassword')}<input required type="password" autoComplete="new-password" minLength={MINIMUM_PASSWORD_LENGTH} value={form.next} onChange={(event) => setForm({ ...form, next: event.target.value })} /></label>
-      <label>{t('dialog.repeatPassword')}<input required type="password" autoComplete="new-password" value={form.repeat} onChange={(event) => setForm({ ...form, repeat: event.target.value })} /></label>
+      <label>{t('dialog.newPassword')}<PasswordInput required autoComplete="new-password" minLength={MINIMUM_PASSWORD_LENGTH} value={form.next} onChange={(event) => setForm({ ...form, next: event.target.value })} /></label>
+      <label>{t('dialog.repeatPassword')}<PasswordInput required autoComplete="new-password" value={form.repeat} onChange={(event) => setForm({ ...form, repeat: event.target.value })} /></label>
       <p className="field-hint">{t('dialog.passwordTooShort')}</p>
       <button className="primary-btn full-width" type="submit" disabled={busy}>{busy ? t('report.working') : t('invite.start')}</button>
       {error && <div className="error-state" role="alert">{error}</div>}
@@ -588,9 +588,9 @@ function ChoosePasswordScreen({ token, user, onChosen, onSignOut, onExpired }) {
     <LanguagePicker buttons language={language} setLanguage={setLanguage} label={t('app.language')} />
     <h1>{t('auth.choosePasswordTitle')}</h1>
     <p>{fill(t('auth.choosePasswordBlurb'), { name: user.name })}</p>
-    <label>{t('auth.currentPassword')}<input required type="password" autoComplete="current-password" value={form.current} onChange={(event) => setForm({ ...form, current: event.target.value })} /></label>
-    <label>{t('dialog.newPassword')}<input required type="password" autoComplete="new-password" minLength={MINIMUM_PASSWORD_LENGTH} value={form.next} onChange={(event) => setForm({ ...form, next: event.target.value })} /></label>
-    <label>{t('dialog.repeatPassword')}<input required type="password" autoComplete="new-password" value={form.repeat} onChange={(event) => setForm({ ...form, repeat: event.target.value })} /></label>
+    <label>{t('auth.currentPassword')}<PasswordInput required autoComplete="current-password" value={form.current} onChange={(event) => setForm({ ...form, current: event.target.value })} /></label>
+    <label>{t('dialog.newPassword')}<PasswordInput required autoComplete="new-password" minLength={MINIMUM_PASSWORD_LENGTH} value={form.next} onChange={(event) => setForm({ ...form, next: event.target.value })} /></label>
+    <label>{t('dialog.repeatPassword')}<PasswordInput required autoComplete="new-password" value={form.repeat} onChange={(event) => setForm({ ...form, repeat: event.target.value })} /></label>
     <p className="field-hint">{t('dialog.passwordTooShort')}</p>
     <button className="primary-btn full-width" type="submit" disabled={busy}>{busy ? t('report.working') : t('auth.savePassword')}</button>
     {error && <div className="error-state" role="alert">{error}</div>}
@@ -2245,6 +2245,28 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
     }
   };
 
+  // Everything about one project in one ZIP -- its full report as PDF and
+  // Excel, every recorded day and weekly plan, the discussion and every photo
+  // and receipt -- in the language being read. The Director's only, as every
+  // export is (server/routes/projectArchive.js refuses anyone else).
+  const [archivingProject, setArchivingProject] = useState(null);
+  const downloadProjectArchive = async (project) => {
+    setError('');
+    setArchivingProject(project.id);
+    try {
+      const slug = String(project.name || project.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'project';
+      await download(
+        `/api/reports/projects/${encodeURIComponent(project.id)}/archive?language=${encodeURIComponent(language)}`,
+        `project-${slug}.zip`
+      );
+      notify(t('msg.projectDownloaded'));
+    } catch (archiveError) {
+      fail(archiveError.message);
+    } finally {
+      setArchivingProject(null);
+    }
+  };
+
   // ---- derived lists -----------------------------------------------------------
 
   const filteredProjects = useMemo(() => projects.filter((project) => {
@@ -2429,7 +2451,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
         {isDirector && <button className="primary-btn" type="button" onClick={() => document.getElementById('project-form')?.scrollIntoView({ behavior: 'smooth' })}>{t('form.addProject')}</button>}
       </section>
       <Panel title={t('panel.projectRegister')} subtitle={`${filteredProjects.length}`}>
-        <ProjectTable projects={filteredProjects} managers={managers} isDirector={isDirector} busy={actionBusy} onShowActivities={showProjectActivities} onAssign={assignManager} onEdit={startEditProject} onDelete={deleteProject} onOpenWorkspace={() => navigate(buildHash('boutique'))} empty={t('empty.noProjectsMatch')} />
+        <ProjectTable projects={filteredProjects} managers={managers} isDirector={isDirector} busy={actionBusy} onShowActivities={showProjectActivities} onAssign={assignManager} onEdit={startEditProject} onDelete={deleteProject} onOpenWorkspace={() => navigate(buildHash('boutique'))} onDownload={isDirector ? downloadProjectArchive : null} archiving={archivingProject} empty={t('empty.noProjectsMatch')} />
       </Panel>
       {isDirector && <ProjectForm form={projectForm} setForm={setProjectForm} managers={managers} busy={actionBusy}
         editing={editingProject} onCancel={stopEditProject}
@@ -2632,6 +2654,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
       upload={upload}
       onOpenFile={openEvidenceFile}
       managers={managers}
+      projects={projects}
       people={people}
       rate={rate}
       planId={routeId}
@@ -2905,7 +2928,7 @@ function StageBadge({ activity }) {
 
 // Delete and the manager picker are the Director's; the API refuses anyone else,
 // so a manager is no longer shown controls that could only ever fail.
-function ProjectTable({ projects, managers, isDirector, busy, onShowActivities, onAssign, onEdit, onDelete, onOpenWorkspace, empty }) {
+function ProjectTable({ projects, managers, isDirector, busy, onShowActivities, onAssign, onEdit, onDelete, onOpenWorkspace, onDownload = null, archiving = null, empty }) {
   const t = useT();
   return projects.length ? <div className="table-wrap"><table className="card-table"><thead><tr><th>{t('field.project')}</th><th>{t('app.businessOperation')}</th><th>{t('field.location')}</th><th>{t('field.organizationOwner')}</th><th>{t('field.manager')}</th><th>{t('field.status')}</th><th>{t('table.progress')}</th><th>{t('money.approved')} (USD)</th><th>{t('money.spent')} (USD)</th><th>{t('table.actions')}</th></tr></thead><tbody>
     {projects.map((project) => {
@@ -2932,6 +2955,10 @@ function ProjectTable({ projects, managers, isDirector, busy, onShowActivities, 
               anchor of everything recorded there, so it cannot be deleted
               (the API refuses too). */}
           <button className="text-btn" type="button" onClick={() => onShowActivities(project.id)}>{t('nav.activities')}</button>
+          {/* One file with everything about the project, for the Director. A
+              project with many photos takes a while, so the button says so. */}
+          {onDownload && <button className="text-btn" disabled={Boolean(archiving)} onClick={() => onDownload(project)} type="button">
+            {archiving === project.id ? t('projects.downloading') : t('projects.downloadAll')}</button>}
           {isDirector && <button className="text-btn" disabled={busy} onClick={() => onEdit(project)} type="button">{t('action.edit')}</button>}
           {isDirector && !project.workspace && <button className="danger-btn" disabled={busy} onClick={() => onDelete(project)} type="button">{t('action.delete')}</button>}
         </td>
@@ -3013,7 +3040,7 @@ function AccountForm({ form, setForm, managers, generalManagers = [], busy, lang
     <div className="form-grid">
       <Field label={t('field.name')}><input required maxLength="150" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
       <Field label={t('field.username')}><input required maxLength="100" autoComplete="off" autoCapitalize="none" spellCheck="false" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></Field>
-      <Field label={t('field.password')}><input required minLength={MINIMUM_PASSWORD_LENGTH} type="password" autoComplete="new-password" aria-describedby="account-password-hint" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small id="account-password-hint" className="field-hint">{t('form.temporaryPasswordHint')}</small></Field>
+      <Field label={t('field.password')}><PasswordInput required minLength={MINIMUM_PASSWORD_LENGTH} autoComplete="new-password" aria-describedby="account-password-hint" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small id="account-password-hint" className="field-hint">{t('form.temporaryPasswordHint')}</small></Field>
       <Field label={t('field.role')}><select required value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value, managerId: '' })}><option value="general-manager">{t('role.general-manager')}</option><option value="manager">{t('role.manager')}</option><option value="staff">{t('role.staff')}</option></select></Field>
       {/* A manager may run several operations at once -- Mining and Agriculture,
           say -- or every one of them; a team member always sits in exactly one,
@@ -3430,8 +3457,9 @@ function ReportBody({ report, busy, sectorLabel, onExport, onPrint, onClose }) {
             <strong>{formatUsd(work.money.spent)}</strong>
             <small className="money-equivalent">{localPair(work.money.spent, report.rate)}</small>
           </div>
-          {work.money.remaining !== null && <div className={`budget-block${work.money.remaining < 0 ? ' budget-adjusted' : ''}`}>
-            <span>{work.money.remaining < 0 ? t('report.overBudgetBy') : t('report.moneyLeft')}</span>
+          {/* No remainder shown -- only an overspend, in words. */}
+          {work.money.remaining !== null && work.money.remaining < 0 && <div className="budget-block budget-adjusted">
+            <span>{t('report.overBudgetBy')}</span>
             <strong>{formatUsd(Math.abs(work.money.remaining))}</strong>
             <small className="money-equivalent">{localPair(Math.abs(work.money.remaining), report.rate)}</small>
           </div>}
@@ -3522,12 +3550,11 @@ function ReportBody({ report, busy, sectorLabel, onExport, onPrint, onClose }) {
               <small className="money-equivalent">{localPair(budget.spent, report.rate)}</small>
               <small>{fill(t('report.utilisationHint'), { percent: budget.utilisation })}</small>
             </div>
-            <div className={`budget-block${budget.remaining < 0 ? ' budget-adjusted' : ''}`}>
-              <span>{t('report.remainingBudget')}</span>
-              <strong>{formatUsd(budget.remaining)}</strong>
-              <small className="money-equivalent">{localPair(budget.remaining, report.rate)}</small>
-              <small>{budget.remaining < 0 ? t('report.overspent') : t('report.releasedNotSpent')}</small>
-            </div>
+            {budget.remaining < 0 && <div className="budget-block budget-adjusted">
+              <span>{t('report.overBudgetBy')}</span>
+              <strong>{formatUsd(Math.abs(budget.remaining))}</strong>
+              <small className="money-equivalent">{localPair(Math.abs(budget.remaining), report.rate)}</small>
+            </div>}
           </div>
 
           <h4 className="report-subheading">{t('report.activityDetails')}</h4>

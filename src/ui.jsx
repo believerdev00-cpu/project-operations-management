@@ -329,15 +329,15 @@ function Dialog({ dialog, onClose }) {
       {dialog.kind === 'password' && <>
         {dialog.current && <label className="form-field">
           <span>{t('auth.currentPassword')}</span>
-          <input type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
+          <PasswordInput autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
         </label>}
         <label className="form-field">
           <span>{t('dialog.newPassword')}</span>
-          <input type="password" autoComplete="new-password" value={value} onChange={(event) => setValue(event.target.value)} />
+          <PasswordInput autoComplete="new-password" value={value} onChange={(event) => setValue(event.target.value)} />
         </label>
         <label className="form-field">
           <span>{t('dialog.repeatPassword')}</span>
-          <input type="password" autoComplete="new-password" value={repeat} onChange={(event) => setRepeat(event.target.value)} />
+          <PasswordInput autoComplete="new-password" value={repeat} onChange={(event) => setRepeat(event.target.value)} />
         </label>
       </>}
 
@@ -433,6 +433,27 @@ const ACTION_ICON_PATHS = {
   open: 'M9 6l6 6-6 6',
   flag: 'M6 21V4m0 0h11l-2.5 4L17 12H6'
 };
+
+// A password box with an eye button that shows what was typed, so a person can
+// check it before pressing sign in or confirm instead of failing and retyping.
+// Each box shows and hides on its own and starts hidden. While shown it is a
+// text box, so autocorrect and capitalisation are off -- they would change it.
+export function PasswordInput(props) {
+  const t = useT();
+  const [shown, setShown] = useState(false);
+  const label = shown ? t('password.hide') : t('password.show');
+  return <span className="password-field">
+    <input {...props} type={shown ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck="false" />
+    <button type="button" className="password-toggle" aria-label={label} title={label} aria-pressed={shown}
+      onClick={(event) => { event.preventDefault(); setShown((value) => !value); }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+        {shown && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
+  </span>;
+}
 
 export function ActionIcon({ name }) {
   const path = ACTION_ICON_PATHS[name];

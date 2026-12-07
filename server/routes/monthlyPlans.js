@@ -59,6 +59,7 @@ import {
   toDateOnly, uncommitted
 } from '../lib/monthly.js';
 import { readableNote } from '../../shared/workbookNote.js';
+import { loadWeeks, weekSpendingRefusal } from '../lib/weekly.js';
 
 const router = express.Router();
 
@@ -88,7 +89,7 @@ const uploadReportFile = multer({
   }
 });
 
-class PlanError extends Error {
+export class PlanError extends Error {
   constructor(status, message) {
     super(message);
     this.status = status;
@@ -416,7 +417,7 @@ async function objectiveTitle(db, objectiveId) {
   return found.rows[0]?.title || '—';
 }
 
-async function logPlanHistory(client, planId, user, entries) {
+export async function logPlanHistory(client, planId, user, entries) {
   for (const entry of entries) {
     await client.query(
       `INSERT INTO monthly_plan_history (plan_id, action, field, old_value, new_value, note, actor_id, actor_name)
@@ -567,7 +568,7 @@ const SELECT_PLAN = `
   SELECT p.*, m.name AS manager_name, m.username AS manager_username,
          c.name AS created_by_name, cf.name AS confirmed_by_name, cl.name AS closed_by_name,
          ab.name AS assigned_by_name,
-         pr.name AS project_name,
+         pr.name AS project_name, pr.manager_id AS project_manager_id,
          totals.*,
          r.id AS report_id, r.status AS report_status, r.submitted_at AS report_submitted_at,
          r.review_note AS report_review_note,
@@ -626,6 +627,9 @@ function mapPlan(row) {
     objective: row.objective || '',
     projectId: row.project_id ?? null,
     projectName: row.project_name ?? null,
+    // The project's own manager: the month's Project Manager when the plan
+    // names nobody (shared/planRoles.js).
+    projectManagerId: row.project_manager_id ?? null,
 
     // ---- the money -------------------------------------------------------
     approvedBudget,
@@ -695,7 +699,7 @@ function mapPlan(row) {
 
 // A plan, scoped. A manager reads their own operation's plans and no others --
 // checked in SQL, not filtered in the browser.
-async function loadPlan(id, user) {
+export async function loadPlan(id, user) {
   const planId = parseId(id);
   if (!planId) throw new PlanError(404, 'Monthly plan not found.');
   const values = [planId];
@@ -970,9 +974,9 @@ function mapPlanActivity(activity) {
 // Both levels come back in a single query and are assembled here rather than
 // asked for one planned activity at a time, so a month with thirty days of work
 // on it is still one round trip.
-async function planDetail(planId, user) {
+export async function planDetail(planId, user) {
   const row = await loadPlan(planId, user);
-  const [objectives, activities, dailyReports, reportEvidence, history, report] = await Promise.all([
+  const [objectives, activities, dailyReports, reportEvidence, history, report, weeks] = await Promise.all([
     // The month's commitments, each with what has actually been recorded
     // against it. The totals are summed here rather than stored on the row: a
     // stored figure and the days it is made of can disagree, and then nobody
@@ -1038,7 +1042,10 @@ async function planDetail(planId, user) {
        LEFT JOIN users v ON v.id = r.reviewed_by
        WHERE r.plan_id = $1`,
       [planId]
-    )
+    ),
+    // The project manager's weekly plans for the month, each with the money
+    // asked, approved and spent (server/lib/weekly.js).
+    loadWeeks(pool, planId)
   ]);
 
   // The days of work, grouped by the planned activity they serve, each group in
@@ -1129,7 +1136,10 @@ async function planDetail(planId, user) {
       actorName: entry.actor_name,
       createdAt: entry.created_at
     })),
-    report: report.rowCount ? mapReport(report.rows[0]) : null
+    report: report.rowCount ? mapReport(report.rows[0]) : null,
+    // Once there is any week here, each week's approved money is the limit on
+    // the costs recorded in it (weekSpendingRefusal).
+    weeks
   };
 }
 
@@ -1225,6 +1235,12 @@ router.post('/', asyncRoute(async (req, res) => {
       return res.status(400).json({ message: 'That project does not belong to this plan.' });
     }
     projectId = project.rows[0].id;
+  } else {
+    // None chosen, and the operation runs exactly one project: the month can
+    // only be that project's. Filing it under none would leave it with no
+    // Project Manager (shared/planRoles.js), so nobody could work it.
+    const only = await pool.query('SELECT id FROM projects WHERE sector = $1', [operation]);
+    if (only.rowCount === 1) projectId = only.rows[0].id;
   }
 
   // The manager responsible must actually cover this operation, or they would
@@ -2075,6 +2091,11 @@ router.post('/:id/reports', asyncRoute(async (req, res) => {
         });
       }
     }
+    // And, on a month planned by weeks, inside the money the Director approved
+    // for this day's week (server/lib/weekly.js). The month row is already
+    // locked above, which is the lock a week's approval takes as well.
+    const overWeek = await weekSpendingRefusal(client, plan.id, reportDate, cost);
+    if (overWeek) return await refuse(client, res, 400, overWeek);
 
     const inserted = await client.query(
       `INSERT INTO plan_daily_reports (plan_id, objective_id, report_date, quantity_done, cost, notes, work_status, remarks, submitted_by, submitted_by_name)
@@ -2346,6 +2367,11 @@ router.put('/:id/reports/:reportId', asyncRoute(async (req, res) => {
           remaining: fromCents(cents(approved) - cents(spentWithout))
         });
       }
+    }
+    // The week's limit too, with this day's old cost taken out of the week.
+    if (cost > oldCost) {
+      const overWeek = await weekSpendingRefusal(client, plan.id, toDateOnly(day.report_date), cost, reportId);
+      if (overWeek) return await refuse(client, res, 400, overWeek);
     }
 
     await client.query(

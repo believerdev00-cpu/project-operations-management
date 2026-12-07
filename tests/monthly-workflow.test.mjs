@@ -109,6 +109,9 @@ try {
       method: 'POST',
       body: JSON.stringify({
         operation: operation.id, month: MONTH, managerId: managers[operation.id].id,
+        // Filed under the operation's test project: a month under no project has
+        // no Project Manager, and nobody could work it (shared/planRoles.js).
+        projectId: PROJECT_IDS[operation.id] || null,
         // The Director states the budget they approve for the month. It used to
         // be worked out from the activities at confirmation, so nobody ever set
         // one and the month could not be over it.
@@ -154,7 +157,7 @@ try {
   const second = await api(adminToken, '/api/monthly-plans', {
     method: 'POST',
     body: JSON.stringify({
-      operation: 'farming', month: MONTH, managerId: managers.farming.id, approvedBudget: 250,
+      operation: 'farming', month: MONTH, managerId: managers.farming.id, projectId: PROJECT_IDS.farming, approvedBudget: 250,
       objectives: [{ title: 'ZZTEST second Farming plan', targetQuantity: 3, targetUnit: 'visits' }]
     })
   });
