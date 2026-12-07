@@ -1589,3 +1589,9 @@ summary { padding-top: 10px; padding-bottom: 10px; cursor: pointer; }
 .password-toggle:hover { background: rgba(0, 0, 0, .06); }
 .password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .password-toggle svg { width: 20px; height: 20px; }
+
+/* Notification emails switch, in the account menu. */
+.account-email { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: #dce7f1; font-size: .86rem; font-weight: 700; cursor: pointer; }
+.account-email input { margin-top: 2px; flex: none; }
+.account-email small { display: block; margin-top: 2px; color: #9fb2c4; font-weight: 500; word-break: break-all; }
+.account-email-note { margin: 14px 0 0; color: #9fb2c4; font-size: .8rem; }

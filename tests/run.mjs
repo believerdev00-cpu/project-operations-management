@@ -46,6 +46,7 @@ const SUITES = [
   ['partner projects', 'partner-projects.test.mjs', { needsApi: true }],
   ['project discussion', 'project-discussion.test.mjs', { needsApi: true }],
   ['notifications', 'notifications.test.mjs', { needsApi: true }],
+  ['notification emails', 'notification-emails.test.mjs', { needsApi: true }],
   ['partner invitation', 'partner-invitation.test.mjs', { needsApi: true }],
   ['weekly plans', 'weekly-plans.test.mjs', { needsApi: true }]
 ];

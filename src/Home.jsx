@@ -1,3 +1,4 @@
+import { monthLabel, noticeSentence } from '../shared/noticeSentence.js';
 import { useEffect, useRef, useState } from 'react';
 import { BUSINESS_OPERATIONS, operationName, operationsOf, worksIn, worksOnFarm } from '../shared/businessOperations.js';
 import { isPlanProjectManager } from '../shared/planRoles.js';
@@ -37,11 +38,6 @@ function alertButton(kind, t) {
 function thisMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function monthLabel(month, language) {
-  const [year, index] = month.split('-').map(Number);
-  return new Date(year, index - 1, 1).toLocaleDateString(language, { month: 'long', year: 'numeric' });
 }
 
 export function formatUsdShort(value) {
@@ -632,40 +628,7 @@ export default function Home({
   </div>;
 }
 
-// One notification as a sentence, in the reader's language. The server stores
-// the event's kind and its params, never a sentence, so the same row reads in
-// Kinyarwanda for one person and French for the next.
-export function noticeSentence(notice, t, language) {
-  const params = notice.params || {};
-  // The Director's change, in the trail's own words. Not every action the
-  // server writes has a history.* key (the plan trail falls back to the English
-  // action for those, in trailActionLabel), so the same fallback applies here
-  // rather than printing "history.Objective set" under the bell.
-  const actionLabel = (action) => {
-    const key = `history.${action}`;
-    const label = t(key);
-    return label === key ? action : label;
-  };
-  const detail = Array.isArray(params.changes) && params.changes.length
-    ? params.changes.map(actionLabel).join(', ') + (params.detail ? ` (${params.detail})` : '')
-    : (params.detail || '');
-  return fill(t(`notice.kind.${notice.kind}`), {
-    operation: params.operation ? operationName(params.operation, language) : '',
-    month: params.month ? monthLabel(params.month, language) : '',
-    detail,
-    name: params.managerName || notice.actorName || '',
-    reason: params.reason || '',
-    activity: params.activity || '',
-    // The organisation's events: a team, its project, an issue's title.
-    team: params.team || '',
-    project: params.project || '',
-    title: params.title || '',
-    // The boutique's decisions: approved or refused, accepted or returned, in
-    // the reader's words; and a figure (the pieces left on a shelf).
-    outcome: params.outcome ? t(`btq.outcome.${params.outcome}`) : '',
-    count: params.count ?? ''
-  });
-}
+export { noticeSentence };
 
 // Month-end reports a manager handed in and the Director has not yet accepted
 // or returned, on the Director's Home -- and nothing at all when none is

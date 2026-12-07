@@ -34,6 +34,7 @@ import organizationRouter from './routes/organization.js';
 import boutiqueRouter from './routes/boutique.js';
 import farmingRouter from './routes/farming.js';
 import { farmRole } from './lib/farming.js';
+import { LANGUAGE_CODES } from '../shared/strings.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -177,7 +178,10 @@ function publicAccount(row) {
     status: row.status || 'active',
     accessLevel: row.access_level || 'internal',
     coversAllSectors: Boolean(row.covers_all_sectors),
-    mustChangePassword: Boolean(row.must_change_password)
+    mustChangePassword: Boolean(row.must_change_password),
+    // Notification emails: on unless switched off by the person themselves.
+    emailNotifications: row.email_notifications !== false,
+    language: row.language || null
   };
 }
 
@@ -256,6 +260,7 @@ app.get('/api/people', authMiddleware, asyncRoute(async (req, res) => {
 app.use('/api/users', authMiddleware, userRouter);
 
 const ACCOUNT_COLUMNS = `id, username, name, role, sector, email, status, access_level, covers_all_sectors, must_change_password,
+  email_notifications, language,
   ${operationsSql('users')} AS operations`;
 
 app.post('/api/auth/login', addressLimiter, accountLimiter, asyncRoute(async (req, res) => {
@@ -328,6 +333,37 @@ app.post('/api/auth/password', authMiddleware, passwordChangeLimiter, asyncRoute
     user: publicAccount(updated),
     message: 'Your password has been changed.'
   });
+}));
+
+// The signed-in person's own preferences: whether notifications are also
+// emailed to them, and the language the app is shown in (so those emails read
+// in it too). Only ever the caller's own row -- there is no id to name anybody
+// else -- and only these two fields; anything else in the body is ignored.
+app.patch('/api/auth/preferences', authMiddleware, asyncRoute(async (req, res) => {
+  const body = req.body || {};
+  const sets = [];
+  const values = [req.user.id];
+  if (body.emailNotifications !== undefined) {
+    if (typeof body.emailNotifications !== 'boolean') {
+      return res.status(400).json({ code: 'VALIDATION', message: 'Email notifications must be on or off.' });
+    }
+    values.push(body.emailNotifications);
+    sets.push(`email_notifications = $${values.length}`);
+  }
+  if (body.language !== undefined) {
+    if (!LANGUAGE_CODES.includes(body.language)) {
+      return res.status(400).json({ code: 'VALIDATION', message: 'Choose one of the app languages.' });
+    }
+    values.push(body.language);
+    sets.push(`language = $${values.length}`);
+  }
+  if (!sets.length) return res.status(400).json({ code: 'VALIDATION', message: 'Nothing to change.' });
+  const updated = await pool.query(
+    `UPDATE users SET ${sets.join(', ')} WHERE id = $1 RETURNING ${ACCOUNT_COLUMNS}`,
+    values
+  );
+  if (!updated.rowCount) return res.status(401).json({ code: 'ACCOUNT_GONE', message: 'Account no longer exists.' });
+  res.json({ user: publicAccount(updated.rows[0]) });
 }));
 
 // An invited partner opening the link in their invitation email: who it is

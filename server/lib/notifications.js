@@ -6,17 +6,19 @@
 // that their finished work was accepted; the Director learns a report or a
 // piece of work is waiting for them.
 //
-// WHAT THIS IS NOT. There is no email, SMS or push behind it, and nothing here
-// claims there is. A notification is "written" the moment the row lands and
-// "read" when the person opens it, and those are the only two states the app
-// shows. Adding an outbound channel later means adding it here, once, behind
-// `notify` -- the routes only say what happened and to whom.
+// EMAIL. Each new notification is also handed to server/lib/notificationEmail.js,
+// which emails it to the person -- after the row has committed, in the
+// background, and only when they have an address and have not switched these
+// emails off. Nothing here waits for it or fails because of it. There is no SMS
+// or push. In the app a notification is "written" the moment the row lands and
+// "read" when the person opens it, and those are the only two states shown.
 //
 // `notify` takes the transaction client when it is called inside one, so the
 // notification commits with the change it describes and never survives a
 // rollback on its own. Called with the pool after a commit it works the same.
 
 import { NOTIFICATION_KINDS } from '../db/monthlySchema.js';
+import { queueNotificationEmail } from './notificationEmail.js';
 
 // Writes one notification. `params` is whatever the sentence for that kind needs
 // in the reader's language (operation id, month key, reason, record title);
@@ -34,7 +36,9 @@ export async function notify(db, {
       planId, activityId, actor?.id ?? null, actor?.name ?? ''
     ]
   );
-  return inserted.rows[0].id;
+  const id = inserted.rows[0].id;
+  queueNotificationEmail(id);
+  return id;
 }
 
 // The same event to several people -- the Director's office is every active

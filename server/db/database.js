@@ -246,6 +246,12 @@ export async function initDatabase() {
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ');
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
     await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255)');
+    // Notification emails (server/lib/notificationEmail.js): on unless the
+    // person switches them off from their own account menu, and the language
+    // they last chose in the app, so the email reads the way the bell does.
+    // NULL language means "not chosen yet" and reads as English.
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications BOOLEAN NOT NULL DEFAULT TRUE');
+    await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(5)');
     // View-only is the only level an external partner is ever given; the
     // partner routes set it explicitly. The default is 'internal' because every
     // other way an account is created -- the account register, the seeded

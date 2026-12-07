@@ -330,6 +330,32 @@ function useOwnPasswordChange(fetchJson, onSessionRenewed) {
   }, [dialog, fetchJson, onSessionRenewed, t]);
 }
 
+// Notification emails on or off, from the person's own account menu. The bell
+// is unaffected either way. Without an email address on the account there is
+// nothing to switch, and the menu says who can add one.
+function EmailNoticesSwitch({ user, token, fetchJson, onSessionRenewed, onError }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  if (!user.email) return <p className="account-email-note">{t('account.noEmailAddress')}</p>;
+  const on = user.emailNotifications !== false;
+  const change = async (event) => {
+    const next = event.target.checked;
+    setBusy(true);
+    try {
+      const result = await fetchJson('/api/auth/preferences', { method: 'PATCH', body: JSON.stringify({ emailNotifications: next }) });
+      onSessionRenewed(token, result.user, t(next ? 'msg.emailNotificationsOn' : 'msg.emailNotificationsOff'));
+    } catch (changeError) {
+      onError(changeError.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <label className="account-email">
+    <input type="checkbox" checked={on} disabled={busy} onChange={change} />
+    <span>{t('account.emailNotifications')}<small>{fill(t('account.emailNotificationsTo'), { email: user.email })}</small></span>
+  </label>;
+}
+
 // ---- the application ------------------------------------------------------------
 
 function App() {
@@ -390,6 +416,26 @@ function App() {
     window.history.replaceState(null, '', '#/');
     setHash('#/');
   }, []);
+
+  // The language chosen in the app, kept on the account too, so the
+  // notification emails read in it. Only when it differs from what the account
+  // already says, and never in the way: a failure is simply tried next time.
+  const savedLanguage = user?.language || null;
+  useEffect(() => {
+    if (!token || !user || savedLanguage === language) return;
+    fetch('/api/auth/preferences', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language })
+    }).then(async (response) => {
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => ({}));
+      if (payload.user) {
+        refreshSession('ops-user', JSON.stringify(payload.user));
+        setUser(payload.user);
+      }
+    }).catch(() => {});
+  }, [token, user, savedLanguage, language]);
 
   // The stored account is a snapshot. It is confirmed against the API on every
   // start, and replaced with what the API says -- a manager moved to another
@@ -686,7 +732,7 @@ function NotificationBell({ notices, onOpen, onMarkAll, compact = false }) {
 
 function AppShell({
   user, subtitle, brandLinks = null, navLabel, nav = [], bottomNav = null, activeId, onNavigate, sidebarContent, eyebrow, title,
-  badge = 0, onBadge, online, refreshing, onRefresh, onLogout, onChangePassword, accountLines = [], children,
+  badge = 0, onBadge, online, refreshing, onRefresh, onLogout, onChangePassword, accountLines = [], accountExtra = null, children,
   notices = null, onOpenNotice, onMarkAllNotices, ticker = null
 }) {
   const { language, setLanguage, t } = useI18n();
@@ -788,6 +834,7 @@ function AppShell({
         <div className="sidebar-label">{t('app.signedInAs')}</div>
         <strong>{user.name}</strong>
         {accountLines.map((line) => <span key={line}>{line}</span>)}
+        {accountExtra}
         {onChangePassword && <button className="account-btn" onClick={() => { setDrawerOpen(false); onChangePassword(); }} type="button">{t('account.changeMyPassword')}</button>}
         <button className="logout-btn" onClick={onLogout} type="button">{t('app.signOut')}</button>
       </div>
@@ -920,6 +967,7 @@ function PartnerWorkspace({ token, user, onLogout, onExpired, onSessionRenewed, 
     onRefresh={() => setReloadKey((key) => key + 1)}
     onLogout={onLogout}
     onChangePassword={() => changeOwnPassword().catch((changeError) => setError(changeError.message))}
+    accountExtra={<EmailNoticesSwitch user={user} token={token} fetchJson={fetchJson} onSessionRenewed={onSessionRenewed} onError={setError} />}
     notices={notices}
     onOpenNotice={openNotice}
     onMarkAllNotices={markAllNotices}
@@ -2749,6 +2797,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
     onMarkAllNotices={markAllNotices}
     ticker={isManager ? <PlanTicker user={user} fetchJson={fetchJson} reloadKey={summary} onOpenPlan={openPlanRoute} /> : null}
     onChangePassword={() => changeOwnPassword().catch((changeError) => fail(changeError.message))}
+    accountExtra={<EmailNoticesSwitch user={user} token={token} fetchJson={fetchJson} onSessionRenewed={onSessionRenewed} onError={fail} />}
     accountLines={[
       roleName(user.role, t),
       ...(user.coversAllSectors
