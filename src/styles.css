@@ -21,6 +21,9 @@
   --bottom-nav-h: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The smallest text allowed. Nothing on a wide screen; 14px on a phone, set
+     further down. Any size under .875rem is written max(size, var(--text-min)). */
+  --text-min: 0px;
 }
 
 * { box-sizing: border-box; }
@@ -34,6 +37,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 a { color: var(--blue); }
 :focus-visible { outline: 3px solid rgba(21, 101, 192, .45); outline-offset: 2px; }
 h1:focus, h2:focus { outline: none; }
+/* A bare <small> takes the browser's own "smaller", said here so it has the
+   same floor as everything else. */
+small { font-size: max(5em / 6, var(--text-min)); }
+
+/* No text under 14px on a phone. The sign-in card, the menu and the form that
+   creates a monthly plan keep the sizes they were checked at. */
+@media (max-width: 900px) {
+  :root { --text-min: 14px; }
+  .login-card, .sidebar, #create-plan { --text-min: 0px; }
+}
 
 /* Read by screen readers, invisible on screen: the labels of selects and
    search boxes whose meaning is already obvious to a sighted reader. */
@@ -48,7 +61,7 @@ h1:focus, h2:focus { outline: none; }
 .login-brand { display: grid; justify-items: center; gap: 10px; margin: 0 auto 26px; text-align: center; }
 .login-brand strong { color: var(--navy); font-size: 1.25rem; line-height: 1.25; }
 .login-logo { display: block; width: 96px; height: auto; }
-.eyebrow { display: block; color: var(--blue); font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.eyebrow { display: block; color: var(--blue); font-size: max(.78rem, var(--text-min)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .login-card h1 { margin: 10px 0 8px; color: var(--navy); font-size: 2.2rem; }
 .login-card p { margin: 0 0 28px; color: var(--muted); line-height: 1.55; }
 .login-card label, .form-field { display: grid; gap: 7px; min-width: 0; color: var(--navy); font-size: .9rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
@@ -68,7 +81,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 .danger-btn.filled { padding: 11px 16px; color: white; background: var(--red); }
 .full-width { width: 100%; margin-top: 24px; }
 .error-state, .error-banner { margin-top: 18px; padding: 12px 14px; color: var(--red); background: #fff2f2; border: 1px solid #f2d1d1; border-radius: 5px; }
-.notice-banner { margin: 0 0 18px; padding: 12px 14px; color: #1d466a; background: var(--blue-soft); border: 1px solid #cfe1f3; border-radius: 5px; font-size: .85rem; line-height: 1.5; }
+.notice-banner { margin: 0 0 18px; padding: 12px 14px; color: #1d466a; background: var(--blue-soft); border: 1px solid #cfe1f3; border-radius: 5px; font-size: max(.85rem, var(--text-min)); line-height: 1.5; }
 .main-content > .notice-banner { margin-top: 18px; margin-bottom: 0; }
 
 /* ---- the shell ---------------------------------------------------------------- */
@@ -93,30 +106,30 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 .brand-lockup { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-logo { flex: none; width: 42px; height: 42px; object-fit: contain; }
 .brand-lockup strong { display: block; color: white; font-size: 1rem; font-weight: 800; line-height: 1.2; letter-spacing: .01em; }
-.brand-sub { display: block; color: #9db0c2; font-size: .74rem; }
+.brand-sub { display: block; color: #9db0c2; font-size: max(.74rem, var(--text-min)); }
 /* The operation chips: each a link into that operation's work, marked with
    the same colour its card carries on the dashboard. */
 /* One per line, full width: four names of very different lengths never
    line up in columns, and a list reads as a list of places to go. */
 .brand-links { display: grid; gap: 5px; }
-.brand-link { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 5px 11px; color: #e3edf7; font: inherit; font-size: .76rem; font-weight: 650; line-height: 1.2; text-align: left; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.brand-link { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 5px 11px; color: #e3edf7; font: inherit; font-size: max(.76rem, var(--text-min)); font-weight: 650; line-height: 1.2; text-align: left; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
 .brand-link:hover, .brand-link:focus-visible { color: white; background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .32); }
 .brand-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #9db0c2; box-shadow: 0 0 0 2px rgba(255, 255, 255, .12); }
 .brand-link-farming .brand-dot { background: #4caf50; }
 .brand-link-agriculture .brand-dot { background: #d4a72c; }
 .brand-link-mining .brand-dot { background: #a1887f; }
 .brand-link-movement .brand-dot { background: #64b5f6; }
-.sidebar-label { margin: 0 10px 10px; color: #7f99b1; font-size: .65rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.sidebar-label { margin: 0 10px 10px; color: #7f99b1; font-size: max(.65rem, var(--text-min)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .sidebar nav { display: grid; gap: 4px; }
-.nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px 10px; color: #b7c8d8; background: transparent; border: 0; border-radius: 5px; text-align: left; font-size: .86rem; }
+.nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px 10px; color: #b7c8d8; background: transparent; border: 0; border-radius: 5px; text-align: left; font-size: max(.86rem, var(--text-min)); }
 .nav-item:hover, .nav-item.active { color: white; background: #1d466a; }
 .nav-label { flex: 1; min-width: 0; }
 .nav-icon { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; opacity: .85; }
 .nav-icon svg { width: 18px; height: 18px; }
 .sidebar-bottom { margin-top: auto; padding: 18px 10px 0; border-top: 1px solid rgba(255,255,255,.12); }
 .sidebar-bottom strong, .sidebar-bottom span { display: block; }
-.sidebar-bottom strong { color: white; font-size: .85rem; }
-.sidebar-bottom > span { margin-top: 4px; color: #9db0c2; font-size: .74rem; }
+.sidebar-bottom strong { color: white; font-size: max(.85rem, var(--text-min)); }
+.sidebar-bottom > span { margin-top: 4px; color: #9db0c2; font-size: max(.74rem, var(--text-min)); }
 .logout-btn { width: 100%; margin-top: 18px; padding: 11px; color: #dce7f1; background: #1a405f; text-align: left; }
 .logout-btn:hover { background: #24527a; }
 /* Sits above "Sign out", so the sign-out keeps its own spacing below it. */
@@ -140,15 +153,15 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 .top-header { position: fixed; top: 0; right: 0; left: var(--sidebar-w); z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--header-h); padding: 0 34px; background: var(--canvas); border-bottom: 1px solid var(--line); }
 .top-header > div:first-child { min-width: 0; }
 .top-header h1 { margin: 7px 0 0; overflow: hidden; color: var(--navy); font-size: 1.65rem; white-space: nowrap; text-overflow: ellipsis; }
-.header-meta { display: flex; flex: none; align-items: center; gap: 8px; color: var(--muted); font-size: .8rem; }
-.header-meta .text-btn { margin-left: 8px; font-size: .8rem; }
+.header-meta { display: flex; flex: none; align-items: center; gap: 8px; color: var(--muted); font-size: max(.8rem, var(--text-min)); }
+.header-meta .text-btn { margin-left: 8px; font-size: max(.8rem, var(--text-min)); }
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 .connection-dot.offline { background: var(--red); }
 .banner-stack:empty { display: none; }
-.success-banner, .error-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; padding: 11px 14px; border-radius: 5px; font-size: .84rem; line-height: 1.45; }
+.success-banner, .error-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; padding: 11px 14px; border-radius: 5px; font-size: max(.84rem, var(--text-min)); line-height: 1.45; }
 .success-banner span, .error-banner span { min-width: 0; overflow-wrap: anywhere; }
 .success-banner { color: var(--green); background: #eef9f3; border: 1px solid #cfe9da; }
-.success-banner button, .error-banner button { flex: none; min-height: 44px; padding: 0 4px; color: inherit; background: transparent; border: 0; font-size: .78rem; font-weight: 700; }
+.success-banner button, .error-banner button { flex: none; min-height: 44px; padding: 0 4px; color: inherit; background: transparent; border: 0; font-size: max(.78rem, var(--text-min)); font-weight: 700; }
 .loading-state { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 300px; color: var(--muted); text-align: center; }
 .spinner { flex: none; width: 18px; height: 18px; border: 2px solid #c9d9e7; border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -158,13 +171,13 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 .welcome-strip, .context-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 20px; margin-top: 28px; padding: 24px; background: var(--navy); border-radius: 6px; color: white; }
 .welcome-strip > div:first-child, .context-strip > div:first-child { flex: 1 1 320px; min-width: 0; }
 .welcome-strip h2, .context-strip h2 { margin: 7px 0 5px; font-size: 1.35rem; }
-.welcome-strip p, .context-strip p { margin: 0; color: #b8cad9; font-size: .86rem; line-height: 1.5; }
+.welcome-strip p, .context-strip p { margin: 0; color: #b8cad9; font-size: max(.86rem, var(--text-min)); line-height: 1.5; }
 .welcome-strip .eyebrow, .context-strip .eyebrow { color: #91bde2; }
 .context-strip .form-field span { color: #b8cad9; }
 .month-picker { flex: 0 1 220px; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
 .metric-card { min-width: 0; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(16,43,70,.03); }
-.metric-card span { display: block; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+.metric-card span { display: block; color: var(--muted); font-size: max(.86rem, var(--text-min)); line-height: 1.35; }
 .metric-card strong { display: block; margin-top: 9px; overflow-wrap: anywhere; color: var(--navy); font-size: 1.65rem; }
 .dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
 .panel, .form-panel, .report-area { margin-top: 22px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(16,43,70,.03); }
@@ -178,9 +191,9 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 .preview-row > div { min-width: 0; }
 .preview-row:last-child { border-bottom: 0; }
 .preview-row strong, .preview-row span { display: block; }
-.preview-row strong { font-size: .86rem; overflow-wrap: anywhere; }
-.preview-row div span { margin-top: 4px; color: var(--muted); font-size: .75rem; }
-.status-badge, .priority-badge { display: inline-flex; white-space: nowrap; padding: 5px 9px; border-radius: 999px; font-size: .8rem; font-weight: 800; }
+.preview-row strong { font-size: max(.86rem, var(--text-min)); overflow-wrap: anywhere; }
+.preview-row div span { margin-top: 4px; color: var(--muted); font-size: max(.75rem, var(--text-min)); }
+.status-badge, .priority-badge { display: inline-flex; white-space: nowrap; padding: 5px 9px; border-radius: 999px; font-size: max(.8rem, var(--text-min)); font-weight: 800; }
 .status-badge { color: var(--green); background: #eaf7ef; }
 .priority-badge { color: #94671c; background: #fff6dd; }
 .empty-state { display: grid; place-items: center; gap: 6px; min-height: 130px; padding: 24px; color: var(--muted); text-align: center; }
@@ -188,8 +201,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 /* While a lazily-loaded page module is on its way. It holds the same height
    as an empty panel so the surrounding layout does not jump when the real
    screen replaces it. */
-.view-loading { display: grid; place-items: center; min-height: 180px; padding: 32px; color: var(--muted); font-size: .82rem; }
-.empty-state strong { color: var(--ink); font-size: .87rem; }
+.view-loading { display: grid; place-items: center; min-height: 180px; padding: 32px; color: var(--muted); font-size: max(.82rem, var(--text-min)); }
+.empty-state strong { color: var(--ink); font-size: max(.87rem, var(--text-min)); }
 .empty-state span { font-size: .9rem; }
 .load-issue { gap: 12px; }
 .compact-loading { min-height: 140px; }
@@ -218,12 +231,12 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
   background-attachment: local, local, scroll, scroll;
 }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; }
-th { color: var(--muted); font-size: .8rem; text-align: left; text-transform: uppercase; letter-spacing: .06em; }
+th { color: var(--muted); font-size: max(.8rem, var(--text-min)); text-align: left; text-transform: uppercase; letter-spacing: .06em; }
 th, td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-td { color: #34475a; font-size: .8rem; }
+td { color: #34475a; font-size: max(.8rem, var(--text-min)); }
 td strong, td small { display: block; }
 td strong { color: var(--ink); }
-td small { margin-top: 4px; color: var(--muted); font-size: .84rem; }
+td small { margin-top: 4px; color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 /* The first column carries the record's name and a line about it; it wraps so
    one long description does not stretch the whole table. */
 td.card-title-cell { min-width: 180px; max-width: 360px; white-space: normal; }
@@ -247,16 +260,16 @@ tbody tr:hover { background: #f7fafc; }
 .progress-meter span { display: block; height: 100%; background: var(--blue); border-radius: inherit; }
 .muted-cell { color: var(--muted); }
 .over-budget { color: var(--red); font-weight: 700; }
-table select { min-width: 130px; min-height: 34px; padding: 5px 7px; font-size: .75rem; }
+table select { min-width: 130px; min-height: 34px; padding: 5px 7px; font-size: max(.75rem, var(--text-min)); }
 
 /* A request carries the case for it and, once decided, who decided and why. */
-td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; white-space: normal; line-height: 1.45; }
+td small.justification { max-width: 320px; color: #4a5c70; font-size: max(.82rem, var(--text-min)); white-space: normal; line-height: 1.45; }
 .status-badge.status-approved { color: var(--green); background: #eaf7ef; }
 .status-badge.status-pending { color: #94671c; background: #fff6dd; }
 .status-badge.status-rejected { color: var(--red); background: #fdeeee; }
 .decision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.decision-trail strong { font-size: .78rem; }
-.decision-trail small { display: block; margin-top: 3px; color: var(--muted); font-size: .68rem; }
+.decision-trail strong { font-size: max(.78rem, var(--text-min)); }
+.decision-trail small { display: block; margin-top: 3px; color: var(--muted); font-size: max(.68rem, var(--text-min)); }
 
 /* ---- forms --------------------------------------------------------------------- */
 
@@ -264,23 +277,23 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .form-grid .form-field:has(textarea) { grid-column: 1 / -1; }
 .activity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .activity-grid .form-field:nth-child(5) { grid-column: span 2; }
-.read-only-value { display: flex; align-items: center; min-height: 42px; padding: 9px 11px; color: var(--muted); background: #f5f7f9; border: 1px solid var(--line); border-radius: 5px; font-size: .78rem; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.read-only-value { display: flex; align-items: center; min-height: 42px; padding: 9px 11px; color: var(--muted); background: #f5f7f9; border: 1px solid var(--line); border-radius: 5px; font-size: max(.78rem, var(--text-min)); font-weight: 500; text-transform: none; letter-spacing: 0; }
 /* Typed values read as values, not as the bold uppercase label above them. */
 .form-field input, .form-field select, .form-field textarea, .login-card input { font-weight: 500; letter-spacing: 0; text-transform: none; }
 .form-more { margin-top: 16px; border-top: 1px solid var(--line); }
 .form-more > summary { display: flex; align-items: center; min-height: 48px; color: var(--blue); cursor: pointer; font-weight: 750; }
 .form-more[open] > summary { margin-bottom: 8px; }
-.check-field { display: flex; align-items: center; gap: 8px; min-height: 42px; color: var(--ink); font-size: .8rem; font-weight: 700; }
+.check-field { display: flex; align-items: center; gap: 8px; min-height: 42px; color: var(--ink); font-size: max(.8rem, var(--text-min)); font-weight: 700; }
 .check-field input { width: 18px; min-height: auto; }
 /* Where a form's buttons sit. On a phone they stay pinned to the bottom of the
    screen while the form is being filled, instead of being a long scroll away. */
 .form-submit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
-.form-missing { flex: 1 1 100%; margin: 0; color: #94671c; font-size: .78rem; font-weight: 650; line-height: 1.45; }
+.form-missing { flex: 1 1 100%; margin: 0; color: #94671c; font-size: max(.78rem, var(--text-min)); font-weight: 650; line-height: 1.45; }
 .report-area { background: #f7fafc; }
 .report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .report-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 15px; padding: 14px; background: white; border: 1px solid var(--line); border-radius: 5px; }
 .report-result strong, .report-result span { display: block; }
-.report-result span { margin-top: 5px; color: var(--muted); font-size: .78rem; }
+.report-result span { margin-top: 5px; color: var(--muted); font-size: max(.78rem, var(--text-min)); }
 
 /* ---- Logistics & Facilitation module ---- */
 .movement-module { display: block; }
@@ -288,27 +301,27 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .totals-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(16,43,70,.03); }
 .total-block { min-width: 0; padding-right: 14px; border-right: 1px solid var(--line); }
 .totals-strip .total-block:last-child { border-right: 0; padding-right: 0; }
-.total-block span { display: block; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.total-block span { display: block; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .total-block strong { display: block; margin-top: 8px; overflow-wrap: anywhere; color: var(--navy); font-size: 1.02rem; }
-.total-block small { display: block; margin-top: 5px; color: var(--muted); font-size: .82rem; }
-.total-block-note .text-btn { margin-top: 6px; font-size: .74rem; }
+.total-block small { display: block; margin-top: 5px; color: var(--muted); font-size: max(.82rem, var(--text-min)); }
+.total-block-note .text-btn { margin-top: 6px; font-size: max(.74rem, var(--text-min)); }
 
 .filter-panel { margin-top: 22px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(16,43,70,.03); }
 .filter-toggle { display: none; }
 .filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
 .button-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 
-.form-section-title { margin: 26px 0 14px; padding-bottom: 9px; color: var(--navy); border-bottom: 1px solid var(--line); font-size: .82rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.form-section-title { margin: 26px 0 14px; padding-bottom: 9px; color: var(--navy); border-bottom: 1px solid var(--line); font-size: max(.82rem, var(--text-min)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .movement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-field-wide { grid-column: span 2; }
 .cost-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; align-items: end; }
 .cost-total { display: grid; align-content: end; padding: 9px 12px; background: var(--blue-soft); border: 1px solid #cfe1f3; border-radius: 5px; min-height: 42px; }
-.cost-total span { color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.cost-total span { color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .cost-total strong { margin-top: 5px; color: var(--navy); font-size: 1.02rem; }
 .conversion-strip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding: 14px 16px; background: #f7fafc; border: 1px solid var(--line); border-radius: 5px; }
-.conversion-strip span { display: block; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.conversion-strip span { display: block; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .conversion-strip strong { display: block; margin-top: 5px; overflow-wrap: anywhere; color: var(--navy); font-size: .95rem; }
-.conversion-strip small { color: var(--muted); font-size: .74rem; }
+.conversion-strip small { color: var(--muted); font-size: max(.74rem, var(--text-min)); }
 .rate-override { margin-top: 16px; padding: 14px 16px; background: #fffaf0; border: 1px solid #f0e2c4; border-radius: 5px; }
 .rate-override .form-grid { margin-top: 12px; }
 
@@ -317,14 +330,14 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .detail-facts, .accountability-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 16px; background: #f7fafc; border: 1px solid var(--line); border-radius: 5px; }
 .accountability-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fact { min-width: 0; }
-.fact span { display: block; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.fact span { display: block; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .fact strong { display: block; margin-top: 6px; overflow-wrap: anywhere; color: var(--navy); font-size: .88rem; font-weight: 700; }
-.detail-notes { margin: 14px 0 0; overflow-wrap: anywhere; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.detail-notes { margin: 14px 0 0; overflow-wrap: anywhere; color: var(--muted); font-size: max(.8rem, var(--text-min)); line-height: 1.55; }
 /* What a day of work is towards, and what it is -- read before anything else on
    the record, because the person doing it needs both. */
-.towards-line { margin: 6px 0 0; color: var(--blue); font-size: .82rem; font-weight: 700; }
-.record-brief { margin: 8px 0 0; overflow-wrap: anywhere; color: var(--ink); font-size: .87rem; line-height: 1.55; }
-.fact-note { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.towards-line { margin: 6px 0 0; color: var(--blue); font-size: max(.82rem, var(--text-min)); font-weight: 700; }
+.record-brief { margin: 8px 0 0; overflow-wrap: anywhere; color: var(--ink); font-size: max(.87rem, var(--text-min)); line-height: 1.55; }
+.fact-note { display: block; margin-top: 2px; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 600; letter-spacing: 0; text-transform: none; }
 
 /* A planned activity and the days of work underneath it. The two levels were one
    flat table, where a planned activity looked untouched however much work was
@@ -334,31 +347,31 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .planned-activity-dead { border-left-color: var(--line); opacity: .72; }
 .planned-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px 16px; }
 .planned-head strong { display: block; color: var(--navy); font-size: .97rem; }
-.planned-head small { display: block; margin-top: 3px; color: var(--muted); font-size: .84rem; }
-.planned-description { margin: 10px 0 0; overflow-wrap: anywhere; color: var(--ink); font-size: .84rem; line-height: 1.55; }
+.planned-head small { display: block; margin-top: 3px; color: var(--muted); font-size: max(.84rem, var(--text-min)); }
+.planned-description { margin: 10px 0 0; overflow-wrap: anywhere; color: var(--ink); font-size: max(.84rem, var(--text-min)); line-height: 1.55; }
 .planned-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; padding: 12px 14px; background: #f7fafc; border-radius: 5px; }
 .planned-figures span { display: block; min-width: 0; }
-.planned-figures small { display: block; color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.planned-figures small { display: block; color: var(--muted); font-size: max(.68rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .planned-figures strong { display: block; margin-top: 4px; color: var(--navy); font-size: .88rem; }
 .planned-progress { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .planned-progress-bar { flex: 1; height: 7px; background: #e6edf4; border-radius: 4px; overflow: hidden; }
 .planned-progress-bar span { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
-.planned-progress small { flex: none; color: var(--muted); font-size: .84rem; font-weight: 650; }
+.planned-progress small { flex: none; color: var(--muted); font-size: max(.84rem, var(--text-min)); font-weight: 650; }
 .planned-toggle { margin-top: 12px; }
-.planned-empty { margin: 12px 0 0; color: var(--muted); font-size: .8rem; }
+.planned-empty { margin: 12px 0 0; color: var(--muted); font-size: max(.8rem, var(--text-min)); }
 .planned-open { display: inline-block; margin-top: 12px; }
 /* The manager's form for a day of work sits inside the planned activity it
    belongs to, so there is no doubt what the day is towards. */
 .work-form { margin-top: 14px; padding: 14px 16px; background: #fbfcfd; border: 1px solid var(--line); border-radius: 6px; }
-.work-form h4 { margin: 0 0 12px; color: var(--navy); font-size: .86rem; }
+.work-form h4 { margin: 0 0 12px; color: var(--navy); font-size: max(.86rem, var(--text-min)); }
 
 .cost-table { max-width: 520px; white-space: normal; }
 .cost-table .total-row td { background: var(--blue-soft); }
-.totals-line { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; padding: 12px 14px; color: #34475a; background: var(--blue-soft); border-radius: 5px; font-size: .82rem; }
+.totals-line { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; padding: 12px 14px; color: #34475a; background: var(--blue-soft); border-radius: 5px; font-size: max(.82rem, var(--text-min)); }
 .inline-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 14px; margin-top: 16px; padding: 16px; background: #f7fafc; border: 1px solid var(--line); border-radius: 5px; }
 .inline-form button { min-height: 42px; }
 .inline-form input[type="file"] { padding: 8px; background: white; }
-.workflow-trail { margin: 0 0 14px; color: var(--muted); font-size: .74rem; font-weight: 800; letter-spacing: .1em; line-height: 1.6; }
+.workflow-trail { margin: 0 0 14px; color: var(--muted); font-size: max(.74rem, var(--text-min)); font-weight: 800; letter-spacing: .1em; line-height: 1.6; }
 .workflow-actions .reason-input, .workflow-actions .completion-note { flex: 1 1 220px; max-width: 320px; }
 .danger-btn.outlined { padding: 10px 14px; border: 1px solid #f0cccc; background: #fff6f6; }
 .row-selected, .row-selected:hover { background: var(--blue-soft); }
@@ -366,8 +379,8 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .plan-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .plan-choices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .plan-choices li > span { display: flex; flex-direction: column; min-width: 0; }
-.plan-choices small { font-size: .85rem; }
-.area-badge { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: #eef3f8; color: var(--navy); font-size: .68rem; font-weight: 800; }
+.plan-choices small { font-size: max(.85rem, var(--text-min)); }
+.area-badge { display: inline-flex; padding: 5px 8px; border-radius: 999px; background: #eef3f8; color: var(--navy); font-size: max(.68rem, var(--text-min)); font-weight: 800; }
 .status-badge.tone-done { color: var(--green); background: #eaf7ef; }
 .status-badge.tone-active { color: #1565c0; background: var(--blue-soft); }
 .status-badge.tone-waiting { color: #94671c; background: #fff6dd; }
@@ -384,28 +397,28 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .partner-update-comment textarea { width: 100%; }
 .partner-update-comment .button-row { margin-top: 8px; }
 .partner-update .field-hint { margin: 6px 0 0; }
-.history-list strong { display: block; color: var(--ink); font-size: .82rem; }
-.history-list span { display: block; margin-top: 3px; color: #34475a; font-size: .86rem; overflow-wrap: anywhere; }
-.history-list small { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.history-list strong { display: block; color: var(--ink); font-size: max(.82rem, var(--text-min)); }
+.history-list span { display: block; margin-top: 3px; color: #34475a; font-size: max(.86rem, var(--text-min)); overflow-wrap: anywhere; }
+.history-list small { display: block; margin-top: 4px; color: var(--muted); font-size: max(.8rem, var(--text-min)); overflow-wrap: anywhere; }
 
 .report-body { display: grid; gap: 6px; }
 .report-block { margin-top: 20px; padding: 18px; background: white; border: 1px solid var(--line); border-radius: 5px; }
 .report-block .panel-header { margin-bottom: 12px; }
 
-.role-badge { display: inline-flex; white-space: nowrap; padding: 5px 8px; border-radius: 999px; color: var(--navy); background: var(--blue-soft); font-size: .68rem; font-weight: 800; }
+.role-badge { display: inline-flex; white-space: nowrap; padding: 5px 8px; border-radius: 999px; color: var(--navy); background: var(--blue-soft); font-size: max(.68rem, var(--text-min)); font-weight: 800; }
 .role-badge.role-admin { color: white; background: var(--navy); }
 
 /* Activity review: the request as submitted, the decision taken on it, and the
    requested-versus-approved comparison the Director works from. */
 .activity-review .panel-header h2 { margin-top: 4px; overflow-wrap: anywhere; }
-.material-list { margin: 6px 0 0; padding-left: 20px; color: var(--ink); font-size: .82rem; line-height: 1.7; }
+.material-list { margin: 6px 0 0; padding-left: 20px; color: var(--ink); font-size: max(.82rem, var(--text-min)); line-height: 1.7; }
 .material-list li { margin-bottom: 2px; }
 
 .budget-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 4px; }
 .budget-block { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; background: #fbfcfd; }
-.budget-block span { display: block; color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.budget-block span { display: block; color: var(--muted); font-size: max(.68rem, var(--text-min)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .budget-block strong { display: block; margin-top: 5px; overflow-wrap: anywhere; font-size: 1.15rem; }
-.budget-block small { display: block; margin-top: 4px; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.budget-block small { display: block; margin-top: 4px; color: var(--muted); font-size: max(.8rem, var(--text-min)); line-height: 1.4; }
 .budget-block.budget-adjusted { border-color: #f0c98a; background: #fff9ef; }
 .budget-block.budget-adjusted strong { color: #94671c; }
 
@@ -415,7 +428,7 @@ td small.justification { max-width: 320px; color: #4a5c70; font-size: .82rem; wh
 .decision-readout { margin-top: 18px; }
 .admin-note { padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--blue-soft); font-style: italic; }
 /* Who sent work back, under the reason in the next-step box. */
-.sent-back-by { display: block; margin-top: 6px; color: var(--muted); font-size: .84rem; font-weight: 700; }
+.sent-back-by { display: block; margin-top: 6px; color: var(--muted); font-size: max(.84rem, var(--text-min)); font-weight: 700; }
 
 /* A partner's operations: ticked, one or more. */
 .operation-checks { display: flex; flex-wrap: wrap; gap: 0 14px; }
@@ -427,11 +440,11 @@ td .operation-checks { display: grid; gap: 0; }
 .message-thread { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
 .message-thread.unread { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
 .message-thread header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.message-thread header span { color: var(--muted); font-size: .84rem; }
+.message-thread header span { color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 .message-thread header .text-btn { margin-left: auto; }
 .message { max-width: 85%; padding: 8px 11px; border-radius: 8px; background: #f3f5f8; }
 .message.mine { justify-self: end; background: var(--blue-soft); }
-.message small { color: var(--muted); font-size: .8rem; font-weight: 700; }
+.message small { color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 700; }
 .message p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-reply { display: flex; gap: 8px; }
 .message-reply input { flex: 1; min-width: 0; }
@@ -440,14 +453,14 @@ td .operation-checks { display: grid; gap: 0; }
   .message-reply { flex-direction: column; }
 }
 .completion-note { max-width: 320px; }
-.awaiting-flag { display: block; margin-top: 4px; color: #7a5416; font-size: .8rem; font-weight: 800; white-space: normal; }
+.awaiting-flag { display: block; margin-top: 4px; color: #7a5416; font-size: max(.8rem, var(--text-min)); font-weight: 800; white-space: normal; }
 .review-row { cursor: pointer; }
 .review-row:hover { background: var(--blue-soft); }
 
 /* Assignment: who carries the work out, by when, and how that deadline stands.
    A date on its own says nothing until it is measured against today. */
 .assignment-form { margin-top: 14px; }
-.deadline-flag { display: block; margin-top: 3px; font-size: .8rem; font-weight: 800; }
+.deadline-flag { display: block; margin-top: 3px; font-size: max(.8rem, var(--text-min)); font-weight: 800; }
 .deadline-overdue { color: var(--red); }
 .deadline-due-soon { color: #94671c; }
 .detail-facts .deadline-flag { font-weight: 700; }
@@ -462,7 +475,7 @@ td .operation-checks { display: grid; gap: 0; }
 /* The activity register is the report's last section and its own three-part
    block, so its parts are sub-headings under one section title rather than
    three more section titles competing with "What was done". */
-.report-subheading { margin: 20px 0 10px; color: var(--muted); font-size: .76rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.report-subheading { margin: 20px 0 10px; color: var(--muted); font-size: max(.76rem, var(--text-min)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 
 /* The commitments, drawn with the same cards and bars as the plan screen, so a
    report and the plan it reports on read alike. */
@@ -479,7 +492,7 @@ td .operation-checks { display: grid; gap: 0; }
 .report-meta { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 14px; background: white; border: 1px solid var(--line); border-radius: 5px; }
 .report-meta > div:first-child { flex: 1 1 260px; min-width: 0; }
 .report-meta strong { display: block; font-size: .95rem; }
-.report-meta span { display: block; margin-top: 4px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.report-meta span { display: block; margin-top: 4px; color: var(--muted); font-size: max(.78rem, var(--text-min)); line-height: 1.45; }
 .report-result-body .metric-grid { margin-top: 0; }
 
 /* The notes column carries the budget history, so it is the one cell allowed
@@ -487,14 +500,14 @@ td .operation-checks { display: grid; gap: 0; }
 .report-detail-table { min-width: 1180px; }
 .report-note-cell { min-width: 240px; max-width: 340px; white-space: normal; }
 .report-notes { display: grid; gap: 5px; }
-.report-notes .admin-note { display: block; padding: 6px 9px; font-size: .74rem; font-style: italic; }
-.report-notes small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.report-notes .admin-note { display: block; padding: 6px 9px; font-size: max(.74rem, var(--text-min)); font-style: italic; }
+.report-notes small { display: block; color: var(--muted); font-size: max(.8rem, var(--text-min)); line-height: 1.45; }
 
 /* ---- approval workflow -------------------------------------------------- */
 
 /* The count of records personally held up by whoever is signed in. It sits on
    the nav item itself so it is legible without opening anything. */
-.nav-badge { margin-left: auto; min-width: 22px; padding: 1px 7px; color: white; background: var(--red); border-radius: 11px; font-size: .8rem; font-weight: 800; text-align: center; }
+.nav-badge { margin-left: auto; min-width: 22px; padding: 1px 7px; color: white; background: var(--red); border-radius: 11px; font-size: max(.8rem, var(--text-min)); font-weight: 800; text-align: center; }
 .nav-item.active .nav-badge { background: #b23b3b; }
 .nav-group + .nav-group { margin-top: 18px; }
 .queue-count { display: inline-block; min-width: 28px; margin-left: 8px; padding: 2px 10px; color: var(--navy); background: white; border-radius: 12px; font-size: 1rem; font-weight: 800; vertical-align: middle; }
@@ -506,7 +519,7 @@ td .operation-checks { display: grid; gap: 0; }
 .approval-panel.approval-pending { border-left-color: #c9962c; background: #fdf8ee; }
 .approval-panel.approval-approved { border-left-color: var(--green); background: #f1f9f4; }
 .approval-panel.approval-rejected { border-left-color: var(--red); background: #fdf4f4; }
-.approval-panel span { display: block; color: var(--muted); font-size: .69rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.approval-panel span { display: block; color: var(--muted); font-size: max(.69rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
 .approval-panel strong { display: block; margin-top: 6px; overflow-wrap: anywhere; color: var(--navy); font-size: .88rem; font-weight: 700; }
 .approval-panel .approval-reason { grid-column: 1 / -1; }
 /* A value inside a fact is text, not a second label. */
@@ -520,10 +533,10 @@ td .operation-checks { display: grid; gap: 0; }
 .approval-form { border-left: 4px solid var(--blue); background: var(--blue-soft); }
 
 .approval-queue-table td strong { display: block; color: var(--navy); }
-.approval-queue-table td small { display: block; margin-top: 3px; color: var(--muted); font-size: .72rem; }
+.approval-queue-table td small { display: block; margin-top: 3px; color: var(--muted); font-size: max(.72rem, var(--text-min)); }
 .queue-actions { white-space: nowrap; }
 .queue-actions > * + * { margin-left: 8px; }
-.primary-btn.compact, .danger-btn.outlined.compact, .secondary-btn.compact { padding: 6px 11px; font-size: .78rem; }
+.primary-btn.compact, .danger-btn.outlined.compact, .secondary-btn.compact { padding: 6px 11px; font-size: max(.78rem, var(--text-min)); }
 
 /* ---- home: what needs doing ------------------------------------------------ */
 
@@ -542,7 +555,7 @@ td .operation-checks { display: grid; gap: 0; }
 .home-tile { display: grid; align-content: start; gap: 4px; padding: 14px 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; text-align: left; }
 .home-tile:hover { border-color: #b9cfe4; background: #fbfdff; }
 .home-tile-count { color: var(--navy); font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
-.home-tile-text { color: var(--muted); font-size: .8rem; font-weight: 650; line-height: 1.35; }
+.home-tile-text { color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 650; line-height: 1.35; }
 .home-tile-urgent .home-tile-count { color: var(--red); }
 .home-tile-active .home-tile-count { color: var(--blue); }
 .home-tile-calm .home-tile-count { color: var(--muted); }
@@ -555,11 +568,11 @@ td .operation-checks { display: grid; gap: 0; }
 .operation-movement { border-top-color: #1565c0; }
 .operation-card header { display: flex; align-items: center; gap: 12px; }
 .operation-card h4 { margin: 0; color: var(--navy); font-size: 1.02rem; }
-.operation-card header small { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; }
+.operation-card header small { display: block; margin-top: 2px; color: var(--muted); font-size: max(.8rem, var(--text-min)); }
 .operation-card .money-bar { margin-top: 12px; padding: 12px; }
 .operation-card .money-figures strong { font-size: 1rem; }
-.operation-empty { margin: 12px 0 0; padding: 12px; color: var(--muted); background: #f7fafc; border-radius: 8px; font-size: .86rem; }
-.operation-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; color: var(--muted); font-size: .84rem; list-style: none; }
+.operation-empty { margin: 12px 0 0; padding: 12px; color: var(--muted); background: #f7fafc; border-radius: 8px; font-size: max(.86rem, var(--text-min)); }
+.operation-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; color: var(--muted); font-size: max(.84rem, var(--text-min)); list-style: none; }
 .operation-facts strong { color: var(--navy); }
 .operation-actions { display: flex; margin-top: 12px; }
 .operation-actions:empty { display: none; }
@@ -569,9 +582,9 @@ td .operation-checks { display: grid; gap: 0; }
 .decision-list, .work-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .decision-card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #c9962c; border-radius: 6px; overflow: hidden; }
 .decision-card-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 14px 16px 10px; color: var(--ink); background: none; border: 0; text-align: left; }
-.decision-card-kind { grid-column: 1 / -1; color: var(--muted); font-size: .84rem; font-weight: 700; }
+.decision-card-kind { grid-column: 1 / -1; color: var(--muted); font-size: max(.84rem, var(--text-min)); font-weight: 700; }
 .decision-card-main strong { grid-column: 1; font-size: 1rem; overflow-wrap: anywhere; }
-.decision-card-meta { grid-column: 1; color: var(--muted); font-size: .84rem; }
+.decision-card-meta { grid-column: 1; color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 .decision-card-amount { grid-column: 2; grid-row: 2 / span 2; align-self: center; color: var(--navy); font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
 .decision-card-actions { display: flex; gap: 8px; padding: 0 16px 14px; }
 .decision-card-actions button { flex: 1; }
@@ -579,7 +592,7 @@ td .operation-checks { display: grid; gap: 0; }
 .work-card:hover { border-color: #b9cfe4; }
 .work-card-text { min-width: 0; }
 .work-card-text strong { display: block; overflow-wrap: anywhere; }
-.work-card-text small { display: block; margin-top: 3px; color: var(--muted); font-size: .82rem; }
+.work-card-text small { display: block; margin-top: 3px; color: var(--muted); font-size: max(.82rem, var(--text-min)); }
 
 /* The bar along the bottom of a phone. Hidden on wider screens. */
 .bottom-nav { display: none; }
@@ -594,13 +607,13 @@ td .operation-checks { display: grid; gap: 0; }
 .journey-step::before { content: ''; position: absolute; top: 15px; right: 50%; left: -50%; height: 3px; background: var(--line); }
 .journey-step:first-child::before { display: none; }
 .journey-done::before, .journey-current::before { background: var(--green); }
-.journey-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; color: var(--muted); background: var(--surface); border: 2px solid var(--line); border-radius: 50%; font-size: .82rem; font-weight: 800; }
+.journey-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; color: var(--muted); background: var(--surface); border: 2px solid var(--line); border-radius: 50%; font-size: max(.82rem, var(--text-min)); font-weight: 800; }
 .journey-done .journey-dot { color: white; background: var(--green); border-color: var(--green); }
 .journey-current .journey-dot { color: white; background: var(--blue); border-color: var(--blue); box-shadow: 0 0 0 4px rgba(21, 101, 192, .18); }
-.journey-label { max-width: 100%; color: var(--muted); font-size: .84rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.journey-label { max-width: 100%; color: var(--muted); font-size: max(.84rem, var(--text-min)); font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
 .journey-current .journey-label { color: var(--navy); font-weight: 800; }
 .journey-stopped .journey-current .journey-dot { background: var(--muted); border-color: var(--muted); box-shadow: none; }
-.journey-side { display: inline-flex; margin: 12px 0 0; padding: 5px 10px; border-radius: 999px; font-size: .8rem; font-weight: 800; }
+.journey-side { display: inline-flex; margin: 12px 0 0; padding: 5px 10px; border-radius: 999px; font-size: max(.8rem, var(--text-min)); font-weight: 800; }
 .journey-side-refused, .journey-side-cancelled { color: var(--red); background: #fdf0f0; }
 .journey-side-sentBack, .journey-side-paused, .journey-side-draft { color: #7a5416; background: #fff6dd; }
 
@@ -610,7 +623,7 @@ td .operation-checks { display: grid; gap: 0; }
 .next-step-text strong { display: block; color: var(--navy); font-size: 1.02rem; }
 .next-step-text p { margin: 5px 0 0; color: #3e5064; font-size: .88rem; line-height: 1.5; overflow-wrap: anywhere; }
 .next-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.next-step-note { color: #7a5416; font-size: .84rem; font-weight: 650; }
+.next-step-note { color: #7a5416; font-size: max(.84rem, var(--text-min)); font-weight: 650; }
 .next-step-action { border-left-color: var(--blue); background: var(--blue-soft); }
 .next-step-warning { border-left-color: #c9962c; background: #fdf8ee; }
 .next-step-done { border-left-color: var(--green); background: #f1f9f4; }
@@ -621,18 +634,18 @@ td .operation-checks { display: grid; gap: 0; }
 .money-bar { margin-top: 16px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 .money-title { display: block; margin-bottom: 8px; color: var(--navy); font-size: .9rem; font-weight: 800; }
 .money-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.money-figures span { display: block; color: var(--muted); font-size: .86rem; font-weight: 700; }
+.money-figures span { display: block; color: var(--muted); font-size: max(.86rem, var(--text-min)); font-weight: 700; }
 .money-figures strong { display: block; margin-top: 3px; overflow-wrap: anywhere; color: var(--navy); font-size: 1.15rem; }
 .money-left strong { color: var(--green); }
 .money-over .money-left strong { color: var(--red); }
 .money-track { height: 8px; margin-top: 12px; overflow: hidden; background: #e7edf4; border-radius: 999px; }
 .money-track span { display: block; height: 100%; background: var(--blue); border-radius: inherit; }
 .money-over .money-track span { background: var(--red); }
-.money-equivalent { display: block; margin-top: 3px; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.money-equivalent { display: block; margin-top: 3px; color: var(--muted); font-size: max(.78rem, var(--text-min)); font-weight: 600; }
 .work-date { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; padding: 14px 16px; background: #f7fafc; border: 1px solid var(--line); border-radius: 6px; }
 .work-date .form-field { flex: 1 1 200px; max-width: 280px; }
 .work-date button { min-height: 42px; }
-.money-note { margin: 8px 0 0; color: var(--muted); font-size: .82rem; }
+.money-note { margin: 8px 0 0; color: var(--muted); font-size: max(.82rem, var(--text-min)); }
 .money-note:empty { display: none; }
 
 /* A part of a record that folds away. */
@@ -642,7 +655,7 @@ td .operation-checks { display: grid; gap: 0; }
 .record-section > summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
 .record-section[open] > summary::after { transform: rotate(-135deg); }
 .record-section > summary:hover { background: #f7fafc; }
-.record-section-count { min-width: 24px; padding: 2px 8px; color: var(--navy); background: var(--blue-soft); border-radius: 999px; font-size: .78rem; text-align: center; }
+.record-section-count { min-width: 24px; padding: 2px 8px; color: var(--navy); background: var(--blue-soft); border-radius: 999px; font-size: max(.78rem, var(--text-min)); text-align: center; }
 .record-section-body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
 .record-section-body > .form-section-title:first-child, .record-section-body > .detail-facts:first-child { margin-top: 16px; }
 /* The Director's Home on a phone: the row is already the title, so the part
@@ -664,18 +677,18 @@ td .operation-checks { display: grid; gap: 0; }
 .file-previews { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
 .file-previews li { display: flex; align-items: center; gap: 10px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
 .file-previews img, .file-icon { flex: none; width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
-.file-icon { display: grid; place-items: center; color: var(--navy); background: var(--blue-soft); font-size: .72rem; font-weight: 800; }
-.file-preview-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: .85rem; font-weight: 600; }
+.file-icon { display: grid; place-items: center; color: var(--navy); background: var(--blue-soft); font-size: max(.72rem, var(--text-min)); font-weight: 800; }
+.file-preview-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: max(.85rem, var(--text-min)); font-weight: 600; }
 .file-preview-name small { display: block; color: var(--muted); font-weight: 500; }
 .evidence-upload { margin-bottom: 14px; }
 .evidence-upload .form-grid { margin-top: 12px; }
 .receipt-field { display: grid; gap: 8px; margin-top: 14px; }
-.receipt-label { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.receipt-label { color: var(--muted); font-size: max(.75rem, var(--text-min)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 
 /* ---- language, external partners, partner portal ------------------------- */
 
-.language-picker { display: grid; gap: 6px; margin-bottom: 16px; color: inherit; font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-.language-picker select { min-height: 44px; padding: 6px 9px; font-size: .82rem; }
+.language-picker { display: grid; gap: 6px; margin-bottom: 16px; color: inherit; font-size: max(.68rem, var(--text-min)); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.language-picker select { min-height: 44px; padding: 6px 9px; font-size: max(.82rem, var(--text-min)); }
 .login-card .language-picker { margin: 0 0 20px; color: var(--muted); }
 /* The sign-in language choice: four large buttons, two by two. */
 .language-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 22px; }
@@ -687,11 +700,11 @@ td .operation-checks { display: grid; gap: 0; }
 .partner-operation { margin: 0 0 18px; padding: 12px 10px; color: white; background: #1d466a; border-radius: 5px; font-weight: 750; font-size: .9rem; }
 .partner-strip { background: linear-gradient(135deg, var(--navy), #1d466a); }
 .partner-access-chip { padding: 12px 16px; background: rgba(255,255,255,.12); border-radius: 6px; text-align: right; }
-.partner-access-chip span { display: block; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.partner-access-chip span { display: block; font-size: max(.78rem, var(--text-min)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
 .partner-access-chip strong { display: block; margin-top: 4px; font-size: 1rem; }
-.partner-notice { margin: 16px 0 0; padding: 12px 14px; color: #1d466a; background: var(--blue-soft); border: 1px solid #cfe1f3; border-radius: 5px; font-size: .85rem; line-height: 1.5; }
+.partner-notice { margin: 16px 0 0; padding: 12px 14px; color: #1d466a; background: var(--blue-soft); border: 1px solid #cfe1f3; border-radius: 5px; font-size: max(.85rem, var(--text-min)); line-height: 1.5; }
 .partner-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.partner-tab { min-height: 44px; padding: 9px 16px; color: var(--navy); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; font-weight: 750; font-size: .84rem; }
+.partner-tab { min-height: 44px; padding: 9px 16px; color: var(--navy); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; font-weight: 750; font-size: max(.84rem, var(--text-min)); }
 .partner-tab.active { color: white; background: var(--navy); border-color: var(--navy); }
 .partner-budget { padding: 12px 0; overflow-wrap: anywhere; color: var(--navy); font-size: 2rem; font-weight: 800; }
 
@@ -701,7 +714,7 @@ td .operation-checks { display: grid; gap: 0; }
 .visibility-control strong { display: block; margin-top: 6px; font-size: .95rem; }
 .visibility-control strong.tone-done { color: var(--green); }
 .visibility-control strong.tone-stopped { color: var(--red); }
-.visibility-control small { display: block; margin-top: 6px; max-width: 62ch; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+.visibility-control small { display: block; margin-top: 6px; max-width: 62ch; color: var(--muted); font-size: max(.78rem, var(--text-min)); line-height: 1.5; }
 
 /* ---- dialogs ------------------------------------------------------------------ */
 
@@ -709,7 +722,7 @@ td .operation-checks { display: grid; gap: 0; }
 .dialog-panel { display: grid; gap: 14px; width: min(100%, 460px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; background: var(--surface); border-radius: 12px; box-shadow: 0 24px 60px rgba(8, 20, 33, .25); animation: rise-in .18s ease; }
 .dialog-panel h2 { margin: 0; color: var(--navy); font-size: 1.15rem; }
 .dialog-message { margin: 0; overflow-wrap: anywhere; color: #4a5c70; line-height: 1.5; white-space: pre-line; }
-.dialog-error { margin: 0; color: var(--red); font-size: .85rem; font-weight: 650; }
+.dialog-error { margin: 0; color: var(--red); font-size: max(.85rem, var(--text-min)); font-weight: 650; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
@@ -758,13 +771,13 @@ td .operation-checks { display: grid; gap: 0; }
   .mobile-bar.has-bottom-nav { padding-left: 12px; }
 
   .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; min-height: calc(var(--bottom-nav-h) + var(--safe-bottom)); padding: 4px 4px var(--safe-bottom); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(16, 43, 70, .08); }
-  .bottom-nav-item { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 56px; padding: 4px 2px; color: var(--muted); background: none; border: 0; border-radius: 10px; font-size: .78rem; font-weight: 700; }
+  .bottom-nav-item { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 56px; padding: 4px 2px; color: var(--muted); background: none; border: 0; border-radius: 10px; font-size: max(.78rem, var(--text-min)); font-weight: 700; }
   .bottom-nav-item.active { color: var(--blue); }
   .bottom-nav-item.active .bottom-nav-icon { background: var(--blue-soft); }
   .bottom-nav-icon { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 15px; }
   .bottom-nav-icon .nav-icon { width: 22px; height: 22px; opacity: 1; }
   .bottom-nav-icon .nav-icon svg { width: 22px; height: 22px; }
-  .bottom-nav-badge { position: absolute; top: -4px; right: 4px; min-width: 20px; height: 20px; padding: 0 5px; color: white; background: var(--red); border-radius: 10px; font-size: .7rem; font-weight: 800; line-height: 20px; text-align: center; }
+  .bottom-nav-badge { position: absolute; top: -4px; right: 4px; min-width: 20px; height: 20px; padding: 0 5px; color: white; background: var(--red); border-radius: 10px; font-size: max(.7rem, var(--text-min)); font-weight: 800; line-height: 20px; text-align: center; }
   .bottom-nav-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .main-content.with-bottom-nav { padding-bottom: calc(var(--bottom-nav-h) + 12px); }
 
@@ -800,7 +813,7 @@ td .operation-checks { display: grid; gap: 0; }
   .text-btn { min-height: 44px; padding: 8px 6px; }
   .danger-btn { min-height: 44px; padding: 10px 12px; }
   .primary-btn, .secondary-btn, .danger-btn.outlined, .danger-btn.filled { min-height: 46px; }
-  .primary-btn.compact, .secondary-btn.compact, .danger-btn.outlined.compact { min-height: 44px; padding: 8px 14px; font-size: .85rem; }
+  .primary-btn.compact, .secondary-btn.compact, .danger-btn.outlined.compact { min-height: 44px; padding: 8px 14px; font-size: max(.85rem, var(--text-min)); }
   /* These three set their own height further up the stylesheet, and a rule with
      a class AND an element beats the plain .primary-btn rule above however late
      it comes -- so they stayed at 42px while everything around them grew.
@@ -837,9 +850,9 @@ td .operation-checks { display: grid; gap: 0; }
 
 @media (max-width: 640px) {
   /* The journey keeps all five steps on one row; the labels shrink to fit. */
-  .journey-dot { width: 28px; height: 28px; font-size: .74rem; }
+  .journey-dot { width: 28px; height: 28px; font-size: max(.74rem, var(--text-min)); }
   .journey-step::before { top: 13px; }
-  .journey-label { font-size: .68rem; }
+  .journey-label { font-size: max(.68rem, var(--text-min)); }
   .next-step { padding: 14px; }
   .next-step-actions { flex: 1 1 100%; }
   .next-step-actions > button { flex: 1 1 auto; }
@@ -897,8 +910,8 @@ td .operation-checks { display: grid; gap: 0; }
   .card-table tr.row-selected { border-color: var(--blue); background: var(--blue-soft); }
   /* Label and value side by side as a two-column grid, so a label that wraps
      onto two lines makes its row taller instead of running into the next. */
-  .card-table td { display: grid; grid-template-columns: 38% minmax(0, 1fr); column-gap: 4%; align-items: start; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; overflow-wrap: anywhere; }
-  .card-table td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 6; padding-top: 2px; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .04em; line-height: 1.35; text-transform: uppercase; overflow-wrap: normal; word-break: normal; }
+  .card-table td { display: grid; grid-template-columns: 38% minmax(0, 1fr); column-gap: 4%; align-items: start; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: max(.86rem, var(--text-min)); overflow-wrap: anywhere; }
+  .card-table td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 6; padding-top: 2px; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; letter-spacing: .04em; line-height: 1.35; text-transform: uppercase; overflow-wrap: normal; word-break: normal; }
   .card-table td > * { grid-column: 2; justify-self: start; max-width: 100%; }
   .card-table td:not([data-label]) { display: block; }
   .card-table td:not([data-label])::before { content: none; }
@@ -945,7 +958,7 @@ td .operation-checks { display: grid; gap: 0; }
   .report-controls, .report-controls * { display: none !important; }
   .report-detail-table { min-width: 0; }
   .table-wrap { overflow: visible; background: none; }
-  table { font-size: .68rem; }
+  table { font-size: max(.68rem, var(--text-min)); }
   /* The progress bars are the one piece of the report that is a picture rather
      than a figure, and a browser drops background fills when printing unless
      it is told not to -- which would print every commitment as an empty rail. */
@@ -971,14 +984,14 @@ td .operation-checks { display: grid; gap: 0; }
    month. Set apart from the card above it so it reads as "here is where you
    work", without ever being a different page. */
 .workspace { margin-top: 14px; padding: 16px; background: #fbfcfd; border: 1px solid var(--line); border-top: 3px solid var(--blue); border-radius: 6px; }
-.workspace h4 { margin: 18px 0 10px; color: var(--navy); font-size: .86rem; }
+.workspace h4 { margin: 18px 0 10px; color: var(--navy); font-size: max(.86rem, var(--text-min)); }
 .workspace h4:first-child { margin-top: 0; }
 .workspace .decision-form { margin-top: 12px; }
 .workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
 .workspace-actions .primary-btn, .workspace-actions .secondary-btn { min-height: 46px; }
 .workspace-finish { padding-top: 14px; border-top: 1px solid var(--line); }
-.workspace-finish small { color: var(--muted); font-size: .8rem; }
-.workspace-waiting { margin: 0 0 12px; padding: 12px 14px; color: #6b4d09; background: #fdf6e3; border-radius: 6px; font-size: .84rem; }
+.workspace-finish small { color: var(--muted); font-size: max(.8rem, var(--text-min)); }
+.workspace-waiting { margin: 0 0 12px; padding: 12px 14px; color: #6b4d09; background: #fdf6e3; border-radius: 6px; font-size: max(.84rem, var(--text-min)); }
 .progress-row { display: flex; align-items: center; gap: 14px; }
 .progress-row input[type="range"] { flex: 1; min-height: 44px; padding: 0; background: transparent; border: 0; }
 .progress-row strong { flex: none; min-width: 52px; color: var(--navy); font-size: 1.05rem; text-align: right; }
@@ -987,7 +1000,7 @@ td .operation-checks { display: grid; gap: 0; }
 /* The Director's next step on a month that cannot be worked yet. */
 .plan-next { display: block; margin-top: 16px; }
 .plan-next strong { display: block; color: var(--navy); font-size: .92rem; }
-.plan-next span { display: block; margin-top: 4px; color: var(--ink); font-size: .84rem; line-height: 1.5; }
+.plan-next span { display: block; margin-top: 4px; color: var(--ink); font-size: max(.84rem, var(--text-min)); line-height: 1.5; }
 
 /* The month as a piece of work: its objective first, then how far along it is,
    then the day being reported. */
@@ -997,7 +1010,7 @@ td .operation-checks { display: grid; gap: 0; }
 .month-start { margin-top: 0; }
 .month-finished { margin: 16px 0 0; padding: 12px 14px; color: #1b5e20; background: #e8f5e9; border-radius: 6px; font-size: .88rem; font-weight: 650; }
 .day-form { margin-top: 16px; }
-.day-form h4 { margin: 16px 0 8px; color: var(--navy); font-size: .84rem; }
+.day-form h4 { margin: 16px 0 8px; color: var(--navy); font-size: max(.84rem, var(--text-min)); }
 .day-proof { display: grid; gap: 10px; }
 .plan-activities { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--line); }
 
@@ -1011,7 +1024,7 @@ td .operation-checks { display: grid; gap: 0; }
 .objective-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 110px 150px auto; gap: 12px; align-items: end; padding: 12px 0; border-bottom: 1px dashed var(--line); }
 .objective-row:last-child { border-bottom: 0; }
 /* The number of the commitment, or a "+" on the spare line that is not one yet. */
-.objective-index { display: flex; align-items: center; justify-content: center; height: 42px; color: var(--muted); font-size: .8rem; font-weight: 800; }
+.objective-index { display: flex; align-items: center; justify-content: center; height: 42px; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; }
 .objective-remove { align-self: center; white-space: nowrap; }
 
 /* The manager's board: what must be done this month, and what is already done. */
@@ -1026,11 +1039,11 @@ td .operation-checks { display: grid; gap: 0; }
 .objective-bar { height: 8px; margin: 10px 0 8px; overflow: hidden; background: var(--canvas); border: 1px solid var(--line); border-radius: 999px; }
 .objective-bar span { display: block; height: 100%; background: var(--blue); border-radius: 999px; transition: width .25s ease; }
 .objective-card:has(.is-done) .objective-bar span { background: var(--green); }
-.objective-figures { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .85rem; }
+.objective-figures { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: max(.85rem, var(--text-min)); }
 
 /* Budget, category and notes: real, but not what the month is about. */
 .plan-optional { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.plan-optional > summary { color: var(--muted); font-size: .85rem; font-weight: 700; cursor: pointer; }
+.plan-optional > summary { color: var(--muted); font-size: max(.85rem, var(--text-min)); font-weight: 700; cursor: pointer; }
 .plan-optional > summary:hover { color: var(--ink); }
 
 /* On a phone the objective row stacks: the label above each field is what makes
@@ -1050,13 +1063,13 @@ td .operation-checks { display: grid; gap: 0; }
 .update-row:last-child { border-bottom: 0; }
 .update-main { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 9px 6px; color: inherit; text-align: left; background: none; border: 0; border-radius: 5px; cursor: pointer; }
 .update-main:hover { background: var(--blue-soft); }
-.update-when { flex: none; width: 62px; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.update-when { flex: none; width: 62px; color: var(--muted); font-size: max(.8rem, var(--text-min)); font-variant-numeric: tabular-nums; }
 .update-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; }
 .update-what strong { font-size: .88rem; }
 .update-objective { color: var(--ink); font-size: .88rem; }
-.update-detail { color: var(--muted); font-size: .85rem; }
+.update-detail { color: var(--muted); font-size: max(.85rem, var(--text-min)); }
 .update-percent { flex: none; color: var(--blue); font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.update-by { flex: none; color: var(--muted); font-size: .84rem; }
+.update-by { flex: none; color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 /* A manager correcting their last day, in place of the row it corrects. */
 .update-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; flex: 1; padding: 10px 6px; }
 .update-edit > strong, .update-edit .form-field-wide, .update-edit .error-banner, .update-edit .button-row { grid-column: 1 / -1; }
@@ -1068,9 +1081,9 @@ td .operation-checks { display: grid; gap: 0; }
    commitments at a glance without opening it. */
 .operation-objectives { display: grid; gap: 9px; margin: 4px 0 14px; }
 .operation-overall { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.operation-overall span { color: var(--muted); font-size: .86rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.operation-overall span { color: var(--muted); font-size: max(.86rem, var(--text-min)); font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .operation-overall strong { color: var(--blue); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.operation-objective-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: .85rem; }
+.operation-objective-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: max(.85rem, var(--text-min)); }
 .operation-objective-head small { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
 .operation-objective .objective-bar { height: 6px; margin: 5px 0 0; }
 
@@ -1087,7 +1100,7 @@ td .operation-checks { display: grid; gap: 0; }
 .my-month { margin-top: 22px; padding: 20px 22px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 6px; box-shadow: 0 4px 14px rgba(16,43,70,.03); }
 .my-month-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
 .my-month-head h3 { margin: 0; font-size: 1rem; }
-.my-month-head small { color: var(--muted); font-size: .82rem; }
+.my-month-head small { color: var(--muted); font-size: max(.82rem, var(--text-min)); }
 .my-month-overall { flex: none; color: var(--blue); font-size: 1.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .my-month-objectives { display: grid; gap: 13px; }
 .my-month-objective-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -1109,7 +1122,7 @@ td .operation-checks { display: grid; gap: 0; }
    Movement & Facilitation coordinates for Mining, Agriculture and Farming, so
    each of its objectives carries the operation it serves. Without this a
    coordination month reads as a set of numbers belonging to nobody. */
-.supports-badge { display: inline-block; margin-top: 6px; padding: 2px 9px; color: var(--navy); font-size: .74rem; font-weight: 700; letter-spacing: .02em; background: var(--blue-soft); border-radius: 999px; }
+.supports-badge { display: inline-block; margin-top: 6px; padding: 2px 9px; color: var(--navy); font-size: max(.74rem, var(--text-min)); font-weight: 700; letter-spacing: .02em; background: var(--blue-soft); border-radius: 999px; }
 .objective-supports { grid-column: 1 / -1; }
 
 /* Per-operation roll-up on a coordination month's report. */
@@ -1119,14 +1132,14 @@ td .operation-checks { display: grid; gap: 0; }
 .support-summary li:last-child { border-bottom: 0; }
 .support-summary li span { flex: 1; min-width: 0; font-size: .9rem; }
 .support-summary li strong { flex: none; color: var(--blue); font-variant-numeric: tabular-nums; }
-.support-summary li small { flex: none; color: var(--muted); font-size: .8rem; }
+.support-summary li small { flex: none; color: var(--muted); font-size: max(.8rem, var(--text-min)); }
 
 
 
 /* One-tap amounts on the daily form, where a kind of work has a typical day.
    Filtered against what is left, so a button can never push past the target. */
 .quick-amounts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.quick-amount { padding: 5px 12px; color: var(--navy); font-size: .82rem; font-weight: 700; background: var(--blue-soft); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.quick-amount { padding: 5px 12px; color: var(--navy); font-size: max(.82rem, var(--text-min)); font-weight: 700; background: var(--blue-soft); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
 .quick-amount:hover { background: var(--surface); border-color: var(--blue); }
 
 /* ---- notifications: the bell and its list -------------------------------------
@@ -1136,7 +1149,7 @@ td .operation-checks { display: grid; gap: 0; }
 .notice-btn { position: relative; color: var(--navy); }
 .notice-btn svg { width: 22px; height: 22px; }
 .mobile-bar .notice-btn { color: inherit; }
-.notice-count { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 1px 5px; color: white; background: var(--red); border-radius: 9px; font-size: .68rem; font-weight: 800; line-height: 16px; text-align: center; }
+.notice-count { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 1px 5px; color: white; background: var(--red); border-radius: 9px; font-size: max(.68rem, var(--text-min)); font-weight: 800; line-height: 16px; text-align: center; }
 .notice-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .notice-head { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--line); }
 .notice-head strong { flex: 1; color: var(--navy); }
@@ -1147,9 +1160,9 @@ td .operation-checks { display: grid; gap: 0; }
 .notice-item.unread { background: var(--blue-soft); }
 .notice-item.unread .notice-text { font-weight: 700; }
 .notice-text { font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
-.notice-item small { color: var(--muted); font-size: .84rem; }
+.notice-item small { color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 .notice-empty { margin: 0; padding: 18px 16px; color: var(--muted); font-size: .88rem; line-height: 1.5; }
-.notice-foot { margin: 0; padding: 8px 16px; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); }
+.notice-foot { margin: 0; padding: 8px 16px; color: var(--muted); font-size: max(.8rem, var(--text-min)); border-top: 1px solid var(--line); }
 .mobile-bar .notice-panel { position: fixed; top: calc(var(--mobile-bar-h) + var(--safe-top)); right: 12px; left: 12px; width: auto; color: var(--ink); }
 
 /* ---- the manager's alerts and plan block --------------------------------------- */
@@ -1158,7 +1171,7 @@ td .operation-checks { display: grid; gap: 0; }
 .home-alert > span { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .home-alert-report_returned, .home-alert-work_returned { background: #fff6dd; border-color: #f0dfae; border-left-color: #c9962c; }
 .home-alert-report_accepted, .home-alert-work_approved { background: #eaf7ef; border-color: #cfe8d8; border-left-color: var(--green); }
-.my-month-sub { margin: 14px 0 8px; color: var(--muted); font-size: .86rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.my-month-sub { margin: 14px 0 8px; color: var(--muted); font-size: max(.86rem, var(--text-min)); font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .my-month-objective-head .status-badge { flex: none; }
 .my-month-do { margin-top: 8px; }
 .my-month-note { margin: 14px 0 0; padding: 12px 14px; color: #94671c; background: #fff6dd; border-radius: 6px; font-weight: 700; }
@@ -1175,11 +1188,11 @@ td .operation-checks { display: grid; gap: 0; }
 /* ---- the plan screen for a manager ---------------------------------------------- */
 .manager-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .plan-instructions { margin-top: 16px; padding: 14px 16px; background: var(--blue-soft); border-left: 4px solid var(--blue); border-radius: 6px; }
-.plan-instructions strong { display: block; color: var(--navy); font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.plan-instructions strong { display: block; color: var(--navy); font-size: max(.78rem, var(--text-min)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .plan-instructions p { margin: 8px 0 0; font-size: .95rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .plan-request-change { margin-top: 12px; }
 .objective-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 6px; }
-.objective-meta small { font-size: .8rem; }
+.objective-meta small { font-size: max(.8rem, var(--text-min)); }
 .month-state { display: block; }
 .month-state.next-step-waiting { border-left-color: #c9962c; background: #fff6dd; }
 .month-state.next-step-done { border-left-color: var(--green); background: #eaf7ef; }
@@ -1235,32 +1248,32 @@ td .operation-checks { display: grid; gap: 0; }
 .org-chart { display: grid; gap: 18px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .org-level { display: grid; gap: 8px; justify-items: center; }
 .org-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.org-level-label { color: var(--muted); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.org-level-label { color: var(--muted); font-size: max(.78rem, var(--text-min)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .org-branches { position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; padding-top: 18px; border-top: 2px solid var(--line); }
 .org-branches-single { grid-template-columns: minmax(0, 1fr); }
 .org-branch { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 14px; border-radius: 6px; }
 .org-internal { background: #f6f9fc; border: 1px solid #d9e6f2; }
 .org-external { background: #fbf8f2; border: 1px dashed #d8c39a; }
 .org-branch-title { margin: 0; color: var(--navy); font-size: .95rem; }
-.org-branch-note { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.org-branch-note { margin: 0; color: var(--muted); font-size: max(.78rem, var(--text-min)); line-height: 1.45; }
 .org-group { display: grid; gap: 10px; min-width: 0; }
 .org-children { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; padding-left: 14px; border-left: 2px solid #d9e6f2; }
 .org-external .org-children { grid-template-columns: minmax(0, 1fr); border-left-color: #e8d9b8; }
 .org-node { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .org-card { display: grid; gap: 3px; min-width: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 6px; overflow-wrap: anywhere; }
 .org-card strong { color: var(--navy); font-size: .92rem; }
-.org-card small { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.org-card small { color: var(--muted); font-size: max(.82rem, var(--text-min)); line-height: 1.4; }
 .org-card-top { min-width: 220px; border-left-color: var(--navy); }
 .org-card-general { border-left-color: #6a4fb3; }
 .org-card-manager { border-left-color: var(--blue); }
 .org-card-partner { border-left-color: #b8862f; }
-.org-role { color: var(--blue); font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.org-role { color: var(--blue); font-size: max(.66rem, var(--text-min)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .org-card-general .org-role { color: #6a4fb3; }
 .org-line-select { margin-top: 6px; }
 .org-teams { display: grid; gap: 6px; margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 2px dotted #c8d8e8; }
 .org-team-chip { display: grid; gap: 2px; width: 100%; padding: 8px 10px; color: var(--ink); text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
 .org-team-chip:hover { border-color: #b9cfe4; background: #fbfdff; }
-.org-team-chip small { color: var(--muted); font-size: .8rem; }
+.org-team-chip small { color: var(--muted); font-size: max(.8rem, var(--text-min)); }
 
 .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .team-card { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
@@ -1268,11 +1281,11 @@ td .operation-checks { display: grid; gap: 0; }
 .team-card-archived { opacity: .7; }
 .team-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .team-card-head h3 { margin: 4px 0 2px; color: var(--navy); font-size: 1rem; overflow-wrap: anywhere; }
-.team-card-head small { color: var(--muted); font-size: .84rem; }
+.team-card-head small { color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 .team-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
-.team-description { margin: 0; color: #34475a; font-size: .84rem; line-height: 1.5; }
+.team-description { margin: 0; color: #34475a; font-size: max(.84rem, var(--text-min)); line-height: 1.5; }
 .team-members { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.team-members li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .86rem; }
+.team-members li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: max(.86rem, var(--text-min)); }
 .team-members li:last-child { border-bottom: 0; }
 .team-member-actions { display: flex; gap: 6px; margin-left: auto; }
 .team-manage { display: grid; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
@@ -1338,7 +1351,7 @@ td .operation-checks { display: grid; gap: 0; }
 .btq-results { position: absolute; z-index: 5; left: 0; right: 0; margin: 4px 0 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(16,43,70,.12); max-height: 320px; overflow: auto; }
 .btq-result { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; }
 .btq-result:hover, .btq-result:focus { background: var(--blue-soft); }
-.btq-result span { font-size: .8rem; color: var(--muted); }
+.btq-result span { font-size: max(.8rem, var(--text-min)); color: var(--muted); }
 .btq-qty { display: inline-flex; align-items: center; gap: 4px; }
 .btq-qty input { width: 64px; text-align: center; }
 .btq-cart input[type="number"] { width: 96px; }
@@ -1379,7 +1392,7 @@ td .operation-checks { display: grid; gap: 0; }
 
 /* A field's own problem, under it, in words (never colour alone): the box
    gets a red edge and the sentence says what to do. */
-.field-error { display: block; margin-top: 4px; color: var(--red); font-size: .85rem; font-weight: 700; }
+.field-error { display: block; margin-top: 4px; color: var(--red); font-size: max(.85rem, var(--text-min)); font-weight: 700; }
 .field-error::before { content: '! '; }
 [aria-invalid="true"] { border-color: var(--red) !important; box-shadow: 0 0 0 1px var(--red); }
 
@@ -1390,7 +1403,7 @@ td .operation-checks { display: grid; gap: 0; }
 .btq-kind-choice { display: flex; align-items: flex-start; gap: 10px; min-height: 56px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; background: var(--surface); }
 .btq-kind-choice input { margin-top: 3px; width: 20px; height: 20px; flex: none; }
 .btq-kind-choice span { display: grid; gap: 2px; }
-.btq-kind-choice small { color: var(--muted); font-size: .82rem; }
+.btq-kind-choice small { color: var(--muted); font-size: max(.82rem, var(--text-min)); }
 .btq-kind-choice.is-chosen { border: 2px solid var(--blue); background: var(--blue-soft); }
 .btq-kind-choice:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 .btq-stock-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 6px; }
@@ -1401,9 +1414,9 @@ td .operation-checks { display: grid; gap: 0; }
    a border when spending has gone past the approved budget. */
 .budget-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .budget-card { display: grid; gap: 4px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
-.budget-card span { color: var(--muted); font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+.budget-card span { color: var(--muted); font-size: max(.8rem, var(--text-min)); font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
 .budget-card strong { color: var(--navy); font-size: 1.4rem; overflow-wrap: anywhere; }
-.budget-card small { color: var(--muted); font-size: .82rem; }
+.budget-card small { color: var(--muted); font-size: max(.82rem, var(--text-min)); }
 .budget-card-over { border: 2px solid var(--red); background: #fdf4f4; }
 .budget-card-over strong, .budget-card-over small { color: var(--red); }
 .budget-cards-note { grid-column: 1 / -1; margin: 0; }
@@ -1542,12 +1555,12 @@ td .operation-checks { display: grid; gap: 0; }
 .partner-progress-bar i { display: block; height: 100%; background: #2e9d5b; border-radius: 6px; }
 .partner-card-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .partner-card-facts div { background: #f5f8fb; border-radius: 8px; padding: 8px 10px; }
-.partner-card-facts dt { font-size: 0.8rem; color: #4a5c70; }
+.partner-card-facts dt { font-size: max(0.8rem, var(--text-min)); color: #4a5c70; }
 .partner-card-facts dd { margin: 2px 0 0; font-weight: 700; }
 .partner-card-sub { margin: 4px 0 0; font-size: 0.95rem; }
 .partner-latest { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .partner-latest li { display: grid; gap: 2px; border-left: 3px solid #2e9d5b; padding-left: 10px; }
-.partner-latest span, .partner-latest small { color: #4a5c70; font-size: 0.85rem; }
+.partner-latest span, .partner-latest small { color: #4a5c70; font-size: max(0.85rem, var(--text-min)); }
 @media (max-width: 640px) { .partner-project-cards { grid-template-columns: 1fr; } }
 .btq-pl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .btq-pl-column h3 { margin: 0 0 8px; font-size: 1rem; color: #4a5c70; }
