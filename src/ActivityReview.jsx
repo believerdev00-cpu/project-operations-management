@@ -4,7 +4,7 @@ import { ExpensePanel } from './ExpensePanel.jsx';
 import { FilePicker, Journey, MoneyBar, NextStep, Section, activityJourney, goToSection } from './journey.jsx';
 import { ActionIcon, Fact } from './ui.jsx';
 import { worksIn } from '../shared/businessOperations.js';
-import { DATE_STYLE, dateLocale, formatUsd, formatDateTime as formatMoment } from './format.js';
+import { DATE_STYLE, dateLocale, formatUsd, formatDateTime as formatMoment, dateText } from './format.js';
 
 // The Director's review screen for one activity, and the same record as the
 // manager sees it -- whether they raised it themselves or the Director handed
@@ -144,8 +144,7 @@ function dateParts(value) {
 export function formatDate(value) {
   const parts = dateParts(value);
   if (!parts) return value ? String(value) : '—';
-  return new Date(parts[0], parts[1] - 1, parts[2])
-    .toLocaleDateString(dateLocale(displayLanguage()), DATE_STYLE);
+  return dateText(new Date(parts[0], parts[1] - 1, parts[2]), dateLocale(displayLanguage()), DATE_STYLE);
 }
 
 // How the deadline should read on screen: overdue, close, or simply a date.

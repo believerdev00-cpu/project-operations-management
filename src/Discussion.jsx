@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fill, useI18n } from './i18n.js';
 import { useBusy } from './ui.jsx';
-import { dateLocale, formatDateTime } from './format.js';
+import { dateLocale, formatDateTime, dateText } from './format.js';
 
 function when(value, language) {
   return value ? formatDateTime(value, language) : '';
@@ -28,7 +28,7 @@ function when(value, language) {
 function monthWords(value, language) {
   const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
   if (!match) return value || '';
-  return new Date(Number(match[1]), Number(match[2]) - 1, 1).toLocaleDateString(dateLocale(language), { month: 'long', year: 'numeric' });
+  return dateText(new Date(Number(match[1]), Number(match[2]) - 1, 1), dateLocale(language), { month: 'long', year: 'numeric' });
 }
 
 function subjectLabel(thread, t, language) {

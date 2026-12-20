@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { operationName } from '../shared/businessOperations.js';
 import { categoryLabel } from './ActivityReview.jsx';
-import { DATE_STYLE, dateLocale, formatDateTime as formatDateTimeShared } from './format.js';
+import { DATE_STYLE, dateLocale, formatDateTime as formatDateTimeShared, dateText } from './format.js';
 import { fill } from './i18n.js';
 import { readableNote } from '../shared/workbookNote.js';
 import { ProjectDiscussion } from './Discussion.jsx';
@@ -39,7 +39,7 @@ function formatDate(value, language) {
   const text = String(value).slice(0, 10);
   const [year, month, day] = text.split('-').map(Number);
   if (!year || !month || !day) return text;
-  return new Date(year, month - 1, day).toLocaleDateString(dateLocale(language), DATE_STYLE);
+  return dateText(new Date(year, month - 1, day), dateLocale(language), DATE_STYLE);
 }
 
 function formatDateTime(value, language) {

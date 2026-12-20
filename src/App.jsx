@@ -39,7 +39,7 @@ import ActivityReview, {
   ACTIVITY_STATUSES, MIN_CORRECTION_NOTE, approvalTone, approverName, categoryLabel,
   deadlineNote, formatDate, statusTone
 } from './ActivityReview.jsx';
-import { DATE_STYLE, dateLocale, formatUsd, formatDateTime } from './format.js';
+import { DATE_STYLE, dateLocale, formatUsd, formatDateTime, dateText } from './format.js';
 import { PasswordInput,
   ALL_OPERATIONS, DetailView, DialogProvider, ErrorBoundary, MINIMUM_PASSWORD_LENGTH, OperationChecks, PHONE_QUERY, buildHash, trapFocus, useBusy, useDialog,
   useHashRoute, useMediaQuery, useScrollLock
@@ -114,7 +114,7 @@ function formatRwf(value) {
 }
 
 function formatShortDate(value) {
-  return value ? new Date(value).toLocaleDateString(dateLocale(displayLanguage()), DATE_STYLE) : '—';
+  return value ? dateText(new Date(value), dateLocale(displayLanguage()), DATE_STYLE) : '—';
 }
 
 function round2(value) {
@@ -678,7 +678,7 @@ function NotificationBell({ notices, onOpen, onMarkAll, compact = false }) {
           <button type="button" className={notice.read ? 'notice-item' : 'notice-item unread'}
             onClick={() => { setOpen(false); onOpen(notice); }}>
             <span className="notice-text">{noticeSentence(notice, t, language)}</span>
-            <small>{new Date(notice.createdAt).toLocaleString(language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
+            <small>{dateText(new Date(notice.createdAt), language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small>
           </button>
         </li>)}
       </ul> : <p className="notice-empty">{t('notice.none')}</p>}

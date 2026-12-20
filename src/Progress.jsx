@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fill, useI18n } from './i18n.js';
-import { formatUsd } from './format.js';
+import { formatUsd, dateText } from './format.js';
 import { operationName } from '../shared/businessOperations.js';
 
 // THE MONTH'S MONEY: exactly three cards -- Approved Budget, Actual Spent,
@@ -143,7 +143,7 @@ export function MonthTrend({ fetchJson, reloadKey, query = '' }) {
   const [data, error, retry] = useReport(fetchJson, `/api/reports/trends?months=6${query ? `&${query}` : ''}`, reloadKey);
   const label = (key) => {
     const [year, month] = key.split('-').map(Number);
-    return new Intl.DateTimeFormat(language, { month: 'short', year: 'numeric' }).format(new Date(year, month - 1, 1));
+    return dateText(new Date(year, month - 1, 1), language, { month: 'short', year: 'numeric' });
   };
   return <section className="panel progress-panel">
     <div className="panel-header"><div>

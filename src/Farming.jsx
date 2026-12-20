@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fill, useI18n } from './i18n.js';
 import { useBusy, useDialog } from './ui.jsx';
-import { formatDate, formatUsd, todayLocal, formatTime } from './format.js';
+import { formatDate, formatUsd, todayLocal, formatTime, dateText } from './format.js';
 import {
   DEFAULT_ANIMAL_TYPES, FARM_CURRENCIES, addDays, FARM_ERROR_CODES, FARM_EXPENSE_CATEGORIES, FARM_PERIODS, HERD_EVENT_KINDS, ISSUE_KINDS, SHARED_SCOPE,
   THRESHOLD_LIMITS, selectableTypes, validateExpense, validateHerdEvent, validateIssue, validateProduction, validateSale
@@ -188,7 +188,7 @@ function TodayTab({ overview, can, catalogue, range, setRange, go, fetchJson, on
   return <>
     {can.record && <section className={`panel farm-callout farm-cta${sentToday ? ' farm-cta-done' : ''}`}>
       <span>{sentToday
-        ? `✅ ${fill(t('farm.daily.sentToday'), { time: new Date(sentToday.at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }), name: sentToday.byName })}`
+        ? `✅ ${fill(t('farm.daily.sentToday'), { time: dateText(new Date(sentToday.at), language, { hour: '2-digit', minute: '2-digit' }), name: sentToday.byName })}`
         : `⏳ ${t('farm.daily.notSentToday')}`}</span>
       <button className={`${sentToday ? 'secondary-btn' : 'primary-btn'} big-action`} type="button" onClick={() => go('record')}>📝 {t(sentToday ? 'farm.daily.ctaAgain' : 'farm.daily.cta')}</button>
     </section>}

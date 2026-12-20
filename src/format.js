@@ -61,6 +61,30 @@ export function dateLocale(language) {
   return language === 'en' ? 'en-GB' : language;
 }
 
+// Kinyarwanda dates are written here, not by the browser: Chrome carries no
+// Kinyarwanda, so every date in a Kinyarwanda screen came out in English
+// ("Dec 20, 2026"). The names are the standard (CLDR) ones the exported
+// reports already print. The month is always the whole word -- it is short
+// enough -- and the day comes first, as on every other screen.
+const RW_MONTHS = ['Mutarama', 'Gashyantare', 'Werurwe', 'Mata', 'Gicurasi', 'Kamena',
+  'Nyakanga', 'Kanama', 'Nzeri', 'Ukwakira', 'Ugushyingo', 'Ukuboza'];
+const RW_DAYS = ['Ku cyumweru', 'Kuwa mbere', 'Kuwa kabiri', 'Kuwa gatatu', 'Kuwa kane', 'Kuwa gatanu', 'Kuwa gatandatu'];
+
+// A date or a time in the reader's language. Every screen writes its dates
+// through this; the three languages the browser knows are left to it.
+export function dateText(date, locale, options) {
+  if (locale !== 'rw') return date.toLocaleString(locale, options);
+  if (Number.isNaN(date.getTime())) return '—';
+  const day = [
+    options.day && date.getDate(),
+    options.month && RW_MONTHS[date.getMonth()],
+    options.year && date.getFullYear()
+  ].filter(Boolean).join(' ');
+  const time = options.hour
+    ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : '';
+  return [options.weekday && RW_DAYS[date.getDay()], day, time].filter(Boolean).join(', ');
+}
+
 // A moment as people say it: "25 Oct 2026, 23:55" -- the same day format as
 // formatDate, the time without seconds. Used wherever a screen said when
 // something happened; toLocaleString(language) printed "10/25/2026, 11:55:27
@@ -69,19 +93,19 @@ export function formatDateTime(value, language) {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString(dateLocale(language), { ...DATE_STYLE, hour: '2-digit', minute: '2-digit' });
+  return dateText(date, dateLocale(language), { ...DATE_STYLE, hour: '2-digit', minute: '2-digit' });
 }
 
 // The time of day alone, for a line that already names the date.
 export function formatTime(value, language) {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(dateLocale(language), { hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(date.getTime()) ? '' : dateText(date, dateLocale(language), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDate(value, language) {
   if (!value) return '—';
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) return '—';
-  return new Date(year, month - 1, day).toLocaleDateString(dateLocale(language), DATE_STYLE);
+  return dateText(new Date(year, month - 1, day), dateLocale(language), DATE_STYLE);
 }

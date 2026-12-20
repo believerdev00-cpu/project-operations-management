@@ -7,7 +7,7 @@ import { EvidenceList, EvidenceUpload, MIN_CORRECTION_NOTE, categoryLabel, trail
 import { weeksOfMonth } from '../shared/weeks.js';
 import { isPlanProjectManager } from '../shared/planRoles.js';
 import { ActionIcon, DetailView, Fact, useBusy, useDialog } from './ui.jsx';
-import { DATE_STYLE, dateLocale, formatDate, formatUsd, todayLocal, formatDateTime } from './format.js';
+import { DATE_STYLE, dateLocale, formatDate, formatUsd, todayLocal, formatDateTime, dateText } from './format.js';
 import { ExpensePanel } from './ExpensePanel.jsx';
 import { FilePicker, activityJourney, formatLocal, journeyLabel, journeyTone, nextAction } from './journey.jsx';
 import { objectiveState, objectiveStateTone, planName } from './Home.jsx';
@@ -72,7 +72,7 @@ function formatWorkDay(value, language) {
   if (!value) return '—';
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) return '—';
-  return new Date(year, month - 1, day).toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' });
+  return dateText(new Date(year, month - 1, day), language, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function thisMonth() {
@@ -85,7 +85,7 @@ function thisMonth() {
 function monthLabel(month, language) {
   const [year, index] = String(month).split('-').map(Number);
   if (!year || !index) return month;
-  return new Date(year, index - 1, 1).toLocaleDateString(language, { month: 'long', year: 'numeric' });
+  return dateText(new Date(year, index - 1, 1), language, { month: 'long', year: 'numeric' });
 }
 
 const emptyActivity = {
@@ -2153,7 +2153,7 @@ function PlanDetail({
           {t('monthly.responsibleManager')}: {plan.managerName || '—'}
           {/* Who handed the month over, and when: the manager's "assigned by". */}
           {plan.assignedByName && plan.assignedAt
-            ? ` · ${fill(t('plan.assignedBy'), { name: plan.assignedByName, date: new Date(plan.assignedAt).toLocaleDateString(dateLocale(language), DATE_STYLE) })}`
+            ? ` · ${fill(t('plan.assignedBy'), { name: plan.assignedByName, date: dateText(new Date(plan.assignedAt), dateLocale(language), DATE_STYLE) })}`
             : plan.confirmedByName ? ` · ${t('monthly.planStatus.Confirmed')}: ${plan.confirmedByName}` : ''}
         </span>
         <span>{t('monthly.project')}: {plan.projectName || '—'}</span>

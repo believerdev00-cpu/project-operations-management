@@ -15,6 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { operationName, worksIn } from '../shared/businessOperations.js';
 import { isPlanProjectManager } from '../shared/planRoles.js';
 import { fill, useI18n } from './i18n.js';
+import { dateText } from './format.js';
 import { objectiveState, planName } from './Home.jsx';
 
 function thisMonth() {
@@ -24,13 +25,13 @@ function thisMonth() {
 
 function monthLabel(month, language) {
   const [year, index] = month.split('-').map(Number);
-  return new Date(year, index - 1, 1).toLocaleDateString(language, { month: 'long', year: 'numeric' });
+  return dateText(new Date(year, index - 1, 1), language, { month: 'long', year: 'numeric' });
 }
 
 function dayLabel(value, language) {
   const [year, month, day] = String(value || '').slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) return '';
-  return new Date(year, month - 1, day).toLocaleDateString(language, { day: 'numeric', month: 'short' });
+  return dateText(new Date(year, month - 1, day), language, { day: 'numeric', month: 'short' });
 }
 
 // Pixels a second: slow enough to read a line as it passes.

@@ -3,7 +3,7 @@ import { BUSINESS_OPERATIONS, operationName, operationsOf, worksIn, worksOnFarm 
 import { isPlanProjectManager } from '../shared/planRoles.js';
 import { fill, useI18n } from './i18n.js';
 import { MoneyBar, activityJourney, journeyLabel, journeyTone, nextAction } from './journey.jsx';
-import { DATE_STYLE, dateLocale, todayLocal } from './format.js';
+import { DATE_STYLE, dateLocale, todayLocal, dateText } from './format.js';
 import { ActionIcon, STEP_ICONS, buildHash, useMediaQuery } from './ui.jsx';
 import { BudgetCards, MonthTrend, ProjectProgress } from './Progress.jsx';
 
@@ -41,7 +41,7 @@ function thisMonth() {
 
 function monthLabel(month, language) {
   const [year, index] = month.split('-').map(Number);
-  return new Date(year, index - 1, 1).toLocaleDateString(language, { month: 'long', year: 'numeric' });
+  return dateText(new Date(year, index - 1, 1), language, { month: 'long', year: 'numeric' });
 }
 
 export function formatUsdShort(value) {
@@ -55,11 +55,11 @@ export function formatUsdShort(value) {
 function formatDay(value, language) {
   const [year, month, day] = String(value || '').slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) return String(value || '');
-  return new Date(year, month - 1, day).toLocaleDateString(language, { day: 'numeric', month: 'long' });
+  return dateText(new Date(year, month - 1, day), language, { day: 'numeric', month: 'long' });
 }
 
 function todayLabel(language) {
-  return new Date().toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return dateText(new Date(), language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // Where one objective stands, in the four words a manager uses: not started,
@@ -715,7 +715,7 @@ function MonthEndList({ reports, t, language, onOpenPlan }) {
             <span className="work-card-text">
               <strong>{operationName(plan.operation, language)} · {monthLabel(plan.month, language)}</strong>
               <small>{plan.managerName || '—'}
-                {plan.report?.submittedAt ? ` · ${fill(t('home.submittedOn'), { date: new Date(plan.report.submittedAt).toLocaleDateString(dateLocale(language), DATE_STYLE) })}` : ''}
+                {plan.report?.submittedAt ? ` · ${fill(t('home.submittedOn'), { date: dateText(new Date(plan.report.submittedAt), dateLocale(language), DATE_STYLE) })}` : ''}
                 {plan.overallProgress !== null && plan.overallProgress !== undefined ? ` · ${plan.overallProgress}%` : ''}</small>
             </span>
             <span className="status-badge tone-waiting">{t('monthend.status.Submitted')}</span>
