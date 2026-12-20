@@ -635,6 +635,15 @@ td .operation-checks { display: grid; gap: 0; }
 .record-section-count { min-width: 24px; padding: 2px 8px; color: var(--navy); background: var(--blue-soft); border-radius: 999px; font-size: .78rem; text-align: center; }
 .record-section-body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
 .record-section-body > .form-section-title:first-child, .record-section-body > .detail-facts:first-child { margin-top: 16px; }
+/* The Director's Home on a phone: the row is already the title, so the part
+   inside does not repeat it or draw a second box around itself. */
+.home-fold { margin-top: 10px; }
+.home-progress > .home-fold { margin-top: 0; }
+.home-fold .progress-panel { padding: 0; border: 0; box-shadow: none; }
+.home-fold .progress-panel .panel-header h2 { display: none; }
+.home-fold .record-section-body > :first-child { margin-top: 12px; }
+/* The cards keep their full width, or the three money figures break. */
+.home-fold .record-section-body:has(> .home-operations) { padding-right: 0; padding-left: 0; }
 .record .approval-panel { margin-top: 16px; }
 .danger-zone { justify-content: flex-end; }
 

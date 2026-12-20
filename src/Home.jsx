@@ -4,7 +4,7 @@ import { isPlanProjectManager } from '../shared/planRoles.js';
 import { fill, useI18n } from './i18n.js';
 import { MoneyBar, activityJourney, journeyLabel, journeyTone, nextAction } from './journey.jsx';
 import { DATE_STYLE, dateLocale, todayLocal } from './format.js';
-import { ActionIcon, STEP_ICONS, buildHash } from './ui.jsx';
+import { ActionIcon, STEP_ICONS, buildHash, useMediaQuery } from './ui.jsx';
 import { BudgetCards, MonthTrend, ProjectProgress } from './Progress.jsx';
 
 // How many of the newest manager-raised activities the Director's Home lists.
@@ -100,6 +100,18 @@ function scrollToSection(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// A secondary part of the Director's Home. On a phone the page ran to more than
+// four screens, so there these are closed rows opened with a tap; everything is
+// still on the page. On a wider screen they are drawn exactly as they always
+// were. `panel` is for a part that already prints its own title.
+function PhoneFold({ folds, title, panel = false, children }) {
+  if (!folds) return panel ? children : <><h3 className="home-heading">{title}</h3>{children}</>;
+  return <details className="record-section home-fold">
+    <summary><span className="record-section-title">{title}</span></summary>
+    <div className="record-section-body">{children}</div>
+  </details>;
+}
+
 export default function Home({
   user, summary, sectorRows, approvalItems, approvalCount, fetchJson, reloadKey,
   canAddActivity, canAddMovement, busy, rate,
@@ -109,6 +121,7 @@ export default function Home({
   const { language, t } = useI18n();
   const isDirector = user.role === 'super-admin';
   const isManager = user.role === 'manager';
+  const folds = useMediaQuery('(max-width: 640px)') && isDirector;
   // A team member's home is the list of their work and nothing else. It used to
   // be the same page as everybody's: one lonely tile under a "To do" heading,
   // then the whole business operation's approved budget and spend -- figures
@@ -474,11 +487,10 @@ export default function Home({
       <WorkList items={finalChecks} user={user} t={t} language={language} onOpen={onOpenActivity} />
     </>}
 
-    {isDirector && latestElsewhere.length > 0 && <>
-      <h3 className="home-heading">{t('home.latestFromManagers')}</h3>
+    {isDirector && latestElsewhere.length > 0 && <PhoneFold folds={folds} title={t('home.latestFromManagers')}>
       <p className="field-hint">{t('home.latestFromManagersHint')}</p>
       <WorkList items={latestElsewhere} user={user} t={t} language={language} onOpen={onOpenActivity} />
-    </>}
+    </PhoneFold>}
 
     {/* WHAT HAPPENED. The Director does not ask a manager how the month is
         going: every day a manager records appears here, newest first, with the
@@ -487,8 +499,7 @@ export default function Home({
         only the five newest: across every operation the feed ran to a long
         list that pushed the rest of Home off the screen, and each plan still
         holds its full day-by-day record. */}
-    {!isWorker && updates.length > 0 && <>
-      <h3 className="home-heading">{t(isManager ? 'home.myLatestUpdate' : 'home.recentUpdates')}</h3>
+    {!isWorker && updates.length > 0 && <PhoneFold folds={folds} title={t(isManager ? 'home.myLatestUpdate' : 'home.recentUpdates')}>
       <ul className="update-feed">
         {updates.slice(0, isManager ? 1 : 5).map((update) => editing?.id === update.id
           ? <li key={update.id} className="update-row">
@@ -544,7 +555,7 @@ export default function Home({
             : <small className="update-by">{update.submittedByName}</small>}
         </li>)}
       </ul>
-    </>}
+    </PhoneFold>}
 
     {/* The money, across the open months (section 1: "budget overview"): the
         ceilings the Director approved and what has been recorded against them.
@@ -561,8 +572,12 @@ export default function Home({
     {/* How far each project has got, and the last six months -- work done,
         kept apart from money spent. Both are calculated by the API. */}
     {isDirector && <div className="home-progress">
-      <ProjectProgress fetchJson={fetchJson} reloadKey={reloadKey} compact />
-      <MonthTrend fetchJson={fetchJson} reloadKey={reloadKey} />
+      <PhoneFold folds={folds} panel title={t('progress.projectsTitle')}>
+        <ProjectProgress fetchJson={fetchJson} reloadKey={reloadKey} compact />
+      </PhoneFold>
+      <PhoneFold folds={folds} panel title={t('progress.trendTitle')}>
+        <MonthTrend fetchJson={fetchJson} reloadKey={reloadKey} />
+      </PhoneFold>
     </div>}
 
     {/* The operations at a glance are the Director's. A manager's Home is their
@@ -572,8 +587,7 @@ export default function Home({
       <p>{fill(t('home.notPlannedYet'), { month: monthLabel(month, language), operations: unplanned.map((operation) => operationName(operation.id, language)).join(', ') })}</p>
       <button className="primary-btn" type="button" onClick={() => onGo('monthly', 'create')}>{t('home.createPlan')}</button>
     </div>}
-    {isDirector && planned.length > 0 && <h3 className="home-heading">{`${t('home.sectorProgress')} · ${monthLabel(month, language)}`}</h3>}
-    {isDirector && planned.length > 0 && <div className="home-operations">
+    {isDirector && planned.length > 0 && <PhoneFold folds={folds} title={`${t('home.sectorProgress')} · ${monthLabel(month, language)}`}><div className="home-operations">
       {planned.flatMap((operation) => plansFor(operation.id).map((plan, index) => {
         // The operation's facts (work under way, decisions, checks) are the
         // operation's, not the plan's, so they are drawn once, on its first card.
@@ -628,7 +642,7 @@ export default function Home({
           </div>
         </article>;
       }))}
-    </div>}
+    </div></PhoneFold>}
   </div>;
 }
 
