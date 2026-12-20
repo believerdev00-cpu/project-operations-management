@@ -714,8 +714,9 @@ export default function MonthlyPlans({
               {managerOptions.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
             </select>
           </label>
-          <label className="form-field"><span>{t('monthly.project')}</span>
-            {/* Choosing the project brings its manager with it when none is
+          <label className="form-field"><span>{fill(t('monthly.projectIn'), { operation: operationName(chosenOperation, language) })}</span>
+            {/* Named after the choice above it: both boxes used to be headed
+                "Project", and nothing said how the second differed. Choosing the project brings its manager with it when none is
                 picked yet: they are the one who will plan its weeks. */}
             <select required={projectOptions.length > 0} value={chosenProject} onChange={(event) => {
               const project = projectOptions.find((item) => item.id === event.target.value);
@@ -726,7 +727,7 @@ export default function MonthlyPlans({
               <option value="">{t('monthly.chooseProject')}</option>
               {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
-            {!projectOptions.length && <small className="field-hint">{t('monthly.noProjectInOperation')}</small>}
+            {!projectOptions.length && <small className="field-hint">{fill(t('monthly.noProjectInOperation'), { operation: operationName(chosenOperation, language) })}</small>}
           </label>
         </div>
 

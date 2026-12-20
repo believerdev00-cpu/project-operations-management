@@ -482,6 +482,9 @@ function LoginScreen({ notice, onSignedIn }) {
     <label>{t('auth.password')}<PasswordInput required autoComplete="current-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></label>
     <button className="primary-btn full-width" type="submit" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.signIn')}</button>
     {error && <div className="error-state" role="alert">{error}</div>}
+    {/* Only the Director resets a password, so this says who to ask rather
+        than offering a link that could do nothing. */}
+    <p className="field-hint">{t('auth.forgotHelp')}</p>
   </form></div>;
 }
 
@@ -695,6 +698,12 @@ function AppShell({
   const sidebar = useRef(null);
   const menuButton = useRef(null);
   const drawerActive = phone && drawerOpen;
+  // "More" is only drawn when a page is missing from the bottom bar, so it
+  // cannot be the only way into the menu: the menu also holds the language, the
+  // password and Sign out. A manager and a team member have their every page in
+  // the bar, and for them the burger was hidden as well -- on a phone, often a
+  // shared one, they could not sign out at all. One of the two is always there.
+  const moreInBar = Boolean(bottomNav) && nav.some(([id]) => !bottomNav.includes(id));
   useScrollLock(drawerActive);
 
   const closeDrawer = useCallback(() => {
@@ -718,9 +727,9 @@ function AppShell({
   };
 
   return <div className={`application-shell${drawerActive ? ' drawer-open' : ''}`}>
-    <header className={bottomNav ? 'mobile-bar has-bottom-nav' : 'mobile-bar'}>
-      {/* With a bottom bar, "More" opens the menu, so the burger is not needed. */}
-      {!bottomNav && <button
+    <header className={moreInBar ? 'mobile-bar has-bottom-nav' : 'mobile-bar'}>
+      {/* Where the bottom bar has "More", that opens the menu instead. */}
+      {!moreInBar && <button
         ref={menuButton}
         className="icon-btn menu-btn"
         type="button"
@@ -827,9 +836,9 @@ function AppShell({
         </button>;
       })}
       {/* "More" is only worth a slot when something is actually behind it. A team
-          member's whole menu is in the bar, so the button used to open a drawer
-          holding nothing but their own name. */}
-      {nav.some(([id]) => !bottomNav.includes(id)) && <button ref={menuButton} type="button"
+          member's pages are all in the bar, so they reach the menu (language,
+          password, sign out) from the burger at the top instead. */}
+      {moreInBar && <button ref={menuButton} type="button"
         className={drawerActive || !bottomNav.includes(activeId) ? 'bottom-nav-item active' : 'bottom-nav-item'}
         aria-expanded={drawerActive} aria-controls="app-sidebar" onClick={() => setDrawerOpen(true)}>
         <span className="bottom-nav-icon"><NavIcon id="more" /></span>
