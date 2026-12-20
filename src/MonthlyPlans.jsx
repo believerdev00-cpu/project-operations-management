@@ -642,7 +642,7 @@ export default function MonthlyPlans({
           <h2>{t('review.monthly')}</h2>
           <span>{monthLabel(month, language)}</span>
         </div></div>
-        {review.operations.length ? <div className="table-wrap"><table className="card-table">
+        {review.operations.length ? <div className="table-wrap"><table className="card-table review-table">
           <thead><tr>
             <th>{t('app.businessOperation')}</th><th>{t('field.manager')}</th>
             <th>{t('monthly.approvedAllocation')}</th><th className="card-optional">{t('monthly.committed')}</th>

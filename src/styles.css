@@ -227,6 +227,16 @@ td small { margin-top: 4px; color: var(--muted); font-size: .84rem; }
 /* The first column carries the record's name and a line about it; it wraps so
    one long description does not stretch the whole table. */
 td.card-title-cell { min-width: 180px; max-width: 360px; white-space: normal; }
+/* The monthly review has eleven columns and was cut off on a laptop. Its
+   headings and words wrap and its cells sit closer, so all of it shows; an
+   amount has no space in it and never breaks. Phones draw it as cards. */
+@media (min-width: 641px) {
+  .review-table { white-space: normal; }
+  .review-table th, .review-table td { padding-right: 6px; padding-left: 6px; }
+  .review-table th { letter-spacing: 0; text-transform: none; }
+  .review-table td.card-title-cell { min-width: 90px; }
+  .review-table .text-btn { padding-right: 0; padding-left: 0; }
+}
 .file-name { overflow-wrap: anywhere; }
 tbody tr:hover { background: #f7fafc; }
 .clickable-row, .sector-board tbody tr { cursor: pointer; }
