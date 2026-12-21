@@ -208,6 +208,12 @@ for (const [name, source] of Object.entries(sources)) {
   check(`${name} has no hard-coded UI strings`, hits.length === 0, hits.slice(0, 8).join('\n        '));
 }
 
+// t() takes the key and nothing else: values given to it are dropped and the
+// reader sees "{days}". They go through fill().
+const ignored = Object.entries(sources).flatMap(([name, source]) =>
+  [...source.matchAll(/(?<![\w.])t\((?:'[^']+'|`[^`]+`),/g)].map((match) => `${name}: ${match[0]}`));
+check('no values are handed to t(), which would drop them', ignored.length === 0, ignored.join(' | '));
+
 console.log('\n=== 5. the four business operations translate ===');
 for (const operation of ops.BUSINESS_OPERATIONS) {
   const names = i18n.LANGUAGE_CODES.map((code) => ops.operationName(operation.id, code));

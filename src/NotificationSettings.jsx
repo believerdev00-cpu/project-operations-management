@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useI18n } from './i18n.js';
+import { fill, useI18n } from './i18n.js';
 import { trapFocus, useBusy, useScrollLock } from './ui.jsx';
 import { DEVICE_DAYS, TOPICS } from '../shared/notificationRules.js';
 import { deviceState, testThisDevice, turnOff, turnOn } from './push.js';
@@ -160,7 +160,7 @@ export default function NotificationSettings({ user, fetchJson, onClose }) {
                 : device === 'blocked' ? <p className="notify-note">{t('notify.blocked')}</p>
                   : onHere ? <>
                     <p className="notify-state good">{t('notify.deviceOn')}</p>
-                    <p className="notify-note">{t('notify.deviceDays', { days: DEVICE_DAYS })}</p>
+                    <p className="notify-note">{fill(t('notify.deviceDays'), { days: DEVICE_DAYS })}</p>
                     <div className="notify-row">
                       <button className="secondary-btn" type="button" disabled={busy} onClick={() => act(async () => { await testThisDevice(fetchJson); return t('notify.testSent'); })}>{t('notify.test')}</button>
                       <button className="text-btn" type="button" disabled={busy} onClick={disable}>{t('notify.turnOff')}</button>

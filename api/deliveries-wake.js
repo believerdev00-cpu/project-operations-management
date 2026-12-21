@@ -5,11 +5,11 @@
 // later, five times at most; after that the rows still wait in the table for the
 // next run.
 
-import { Queue } from '@vercel/queue';
+import { QueueClient } from '@vercel/queue';
 import { deliverDue } from '../server/lib/deliveries.js';
 import '../server/lib/channels.js';
 
-export default new Queue().handleNodeCallback(async () => {
+export default new QueueClient().handleNodeCallback(async () => {
   const outcomes = await deliverDue();
   console.log('Notification wake-up:', JSON.stringify(outcomes));
 }, { retry: (error, metadata) => (metadata.deliveryCount >= 5 ? { acknowledge: true } : { afterSeconds: 60 }) });

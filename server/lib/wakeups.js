@@ -16,10 +16,12 @@
 // can never send anything twice. If booking fails the retry is still in the
 // table, and the next request, the bell's refresh or the daily cron finds it.
 //
-// "follow" (the default of `Queue`): a wake-up booked before a deployment is
-// answered by the version that is live when it arrives.
+// `QueueClient`, not `Queue`: the newer client's "follow" routing is refused on
+// this project (403, "Vqs-Routing: follow is not enabled for this project"). A
+// wake-up is answered by the deployment that booked it, also after a newer one
+// has gone live; both read the same rows.
 
-import { Queue } from '@vercel/queue';
+import { QueueClient } from '@vercel/queue';
 
 export const WAKE_TOPIC = 'notification-wake';
 const SEND_LIMIT_MS = 3000;
@@ -46,7 +48,7 @@ export async function bookWake(seconds) {
   if (booked.has(plan.idempotencyKey)) return true;
   let timer;
   try {
-    queue ||= new Queue();
+    queue ||= new QueueClient();
     await Promise.race([
       queue.send(WAKE_TOPIC, {}, plan),
       new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { name: 'Timeout' })), SEND_LIMIT_MS); })
@@ -55,7 +57,8 @@ export async function bookWake(seconds) {
     booked.add(plan.idempotencyKey);
     return true;
   } catch (error) {
-    console.error('A notification retry could not be booked:', error.name);
+    // The queue service's own words: they name a setting, never a person.
+    console.error(`A notification retry could not be booked: ${error.name} ${String(error.message).slice(0, 200)}`);
     return false;
   } finally {
     clearTimeout(timer);
