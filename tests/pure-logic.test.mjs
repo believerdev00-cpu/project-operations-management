@@ -27,6 +27,10 @@ import {
   objectiveProgress, planProgress, uncommitted
 } from '../server/lib/monthly.js';
 import { isPlanProjectManager } from '../shared/planRoles.js';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { databaseAddress, fileStoreKey } from '../server/lib/environment.js';
+import { WAKE_TOPIC, wakePlan, wakeupsReady } from '../server/lib/wakeups.js';
 import { derive, validate } from '../server/lib/objectiveForm.js';
 import {
   PRIMARY_OPERATION_IDS, TRIPS_OPERATION, isPrimaryOperation,
@@ -697,6 +701,77 @@ check('readableNote leaves the import tail off and every other note alone', () =
     assert.equal(isPlanProjectManager(pm, { managerId: '10', projectId: 'PRJ-A' }), true);
     assert.equal(isPlanProjectManager(pm, { managerId: null, projectId: 'PRJ-A', projectManagerId: '10' }), true);
     assert.equal(isPlanProjectManager(null, { managerId: 10, projectId: 'PRJ-A' }), false);
+  });
+}
+
+console.log('\n=== a preview never touches live data ===');
+{
+  const live = 'postgresql://u:p@ep-live-pooler.region.example.test/main';
+  const direct = 'postgresql://u:p@ep-live.region.example.test/main';
+  const own = 'postgresql://u:p@ep-preview.region.example.test/main';
+  const preview = { VERCEL_ENV: 'preview', DATABASE_URL: live, DATABASE_URL_UNPOOLED: direct, BLOB_READ_WRITE_TOKEN: 'live-key' };
+  check('production and an ordinary machine use DATABASE_URL, as before', () => {
+    for (const env of [{ VERCEL_ENV: 'production' }, { VERCEL_ENV: 'development' }, {}]) {
+      assert.equal(databaseAddress({ ...preview, VERCEL_ENV: undefined, ...env }), live);
+      assert.equal(fileStoreKey({ ...preview, VERCEL_ENV: undefined, ...env }), 'live-key');
+    }
+  });
+  check('a preview with only the live address is refused', () => {
+    assert.throws(() => databaseAddress(preview), /PREVIEW_DATABASE_URL is not set/);
+  });
+  check('so is the live address under the preview name, pooled or direct', () => {
+    for (const address of [live, direct, `${direct}?sslmode=require`, direct.replace('u:p', 'x:y')]) {
+      assert.throws(() => databaseAddress({ ...preview, PREVIEW_DATABASE_URL: address }), /same database/);
+    }
+  });
+  check('a database of its own is used', () => assert.equal(databaseAddress({ ...preview, PREVIEW_DATABASE_URL: own }), own));
+  check('the live file store is never used, under either name', () => {
+    assert.equal(fileStoreKey(preview), '');
+    assert.equal(fileStoreKey({ ...preview, PREVIEW_BLOB_READ_WRITE_TOKEN: 'own-key' }), 'own-key');
+    assert.throws(() => fileStoreKey({ ...preview, PREVIEW_BLOB_READ_WRITE_TOKEN: 'live-key' }), /live file store/);
+  });
+  check('the migration of a preview build stops before it connects', () => {
+    // Port 1: were it to try, the error would be a refused connection instead.
+    const run = spawnSync(process.execPath, ['server/migrate.js'], {
+      encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, VERCEL_ENV: 'preview', DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/live?sslmode=disable', PREVIEW_DATABASE_URL: '' }
+    });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /PREVIEW_DATABASE_URL is not set/);
+    assert.doesNotMatch(run.stderr, /ECONNREFUSED/);
+  });
+  check('vercel.json builds production and nothing else', () => {
+    const command = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).ignoreCommand;
+    // Vercel: 0 skips the build, 1 goes on with it.
+    const answer = (environment) => spawnSync('bash', ['-c', command], { env: { ...process.env, VERCEL_ENV: environment } }).status;
+    assert.deepEqual([answer('production'), answer('preview'), answer('')], [1, 0, 0]);
+  });
+}
+
+// ---- waking the delivery queue on Vercel ----
+{
+  const at = Date.parse('2026-01-01T10:00:20Z');
+  check('a wake-up lands just after the minute the retry is due in', () => {
+    assert.deepEqual(wakePlan(60, at), { idempotencyKey: `wake-${Date.parse('2026-01-01T10:02:00Z') / 60000}`, delaySeconds: 102, retentionSeconds: 3702 });
+  });
+  check('two retries due in the same minute book one wake-up', () => {
+    assert.equal(wakePlan(60, at).idempotencyKey, wakePlan(90, at).idempotencyKey);
+    assert.notEqual(wakePlan(60, at).idempotencyKey, wakePlan(300, at).idempotencyKey);
+  });
+  check('something overdue wakes within the next minute, never in the past', () => {
+    const { delaySeconds } = wakePlan(-500, at);
+    assert.ok(delaySeconds > 0 && delaySeconds <= 62);
+  });
+  check('only the live site books wake-ups', () => {
+    assert.deepEqual([{}, { VERCEL: '1', VERCEL_ENV: 'preview' }, { VERCEL: '1', VERCEL_ENV: 'production' }].map(wakeupsReady), [false, false, true]);
+  });
+  const config = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  check('the consumer listens to the topic that is written to, before the general rule', () => {
+    assert.equal(Object.keys(config.functions)[0], 'api/deliveries-wake.js');
+    assert.equal(config.functions['api/deliveries-wake.js'].experimentalTriggers[0].topic, WAKE_TOPIC);
+  });
+  check('the cron runs once a day: anything more often fails the deployment on Hobby', () => {
+    for (const cron of config.crons) assert.match(cron.schedule, /^\d+ \d+ \* \* \*$/);
   });
 }
 

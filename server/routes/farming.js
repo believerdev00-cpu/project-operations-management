@@ -43,8 +43,8 @@ import {
   validateThresholds
 } from '../../shared/farming.js';
 import { FARM_OPERATION } from '../../shared/businessOperations.js';
-import { notifyMany } from '../lib/notifications.js';
-import { COMPLETED_STATUS, DEAD_STATUSES, toDateOnly } from '../lib/monthly.js';
+import { notify, notifyMany } from '../lib/notifications.js';
+import { COMPLETED_STATUS, DEAD_STATUSES, formatUsd, toDateOnly } from '../lib/monthly.js';
 
 const router = express.Router();
 router.use(farmAccess);
@@ -602,7 +602,7 @@ async function recordSale(client, req, body, key = null) {
   return sale;
 }
 
-async function recordExpense(client, req, body, key = null) {
+async function recordExpense(client, req, body, key = null, { quiet = false } = {}) {
   const { types } = await loadCatalogue(client);
   const result = validateExpense(body, { types, categories: categoriesFor(body.scope, types), today: farmToday() });
   if (result.errors.length) refuse(result.errors);
@@ -625,10 +625,21 @@ async function recordExpense(client, req, body, key = null) {
   );
   const expense = mapExpense(row.rows[0]);
   await farmAudit(client, { entityType: 'expense', entityId: expense.id, action: approver ? 'recorded_and_approved' : 'submitted', details: { after: { ...value, amountUsd: money.usd } }, actor: actorOf(req) });
+  // A team member's cost waits for somebody, so somebody is told. Inside the
+  // daily report it is not: that one notice already says the day has come in.
+  if (!approver && !quiet) {
+    await notifyMany(client, await farmManagerIds(client), {
+      kind: 'farm_expense_submitted', params: { title: expenseTitle(expense), count: moneyText(expense) },
+      link: '#/farming/expenses', actor: req.user, eventKey: `farm_expense:${expense.id}:submitted`
+    });
+  }
   return expense;
 }
 
-async function recordIssue(client, req, body) {
+const moneyText = (expense) => `${Number(expense.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${expense.currency}`;
+const expenseTitle = (expense) => String(expense.description || expense.category).slice(0, 80);
+
+async function recordIssue(client, req, body, { quiet = false } = {}) {
   const { types } = await loadCatalogue(client);
   const result = validateIssue(body || {}, { types });
   if (result.errors.length) refuse(result.errors);
@@ -639,6 +650,16 @@ async function recordIssue(client, req, body) {
     [value.kind, value.urgent, value.animalTypeId, value.description, req.user.id, req.user.name]
   );
   await farmAudit(client, { entityType: 'issue', entityId: row.rows[0].id, action: 'raised', details: { after: value }, actor: actorOf(req) });
+  // A problem goes to whoever runs the farm; an urgent one to the Directors as
+  // well, and even when it came inside the daily report, because a sick animal
+  // must not wait for somebody to open that report.
+  if (value.urgent || !quiet) {
+    const recipients = value.urgent ? await farmTeamIds(client) : await farmManagerIds(client);
+    await notifyMany(client, recipients.filter((id) => Number(id) !== Number(req.user.id)), {
+      kind: value.urgent ? 'farm_issue_urgent' : 'farm_issue_raised', params: { reason: value.description.slice(0, 140) },
+      link: '#/farming/problems', actor: req.user, eventKey: `farm_issue:${row.rows[0].id}:raised`
+    });
+  }
   return mapIssue(row.rows[0]);
 }
 
@@ -930,6 +951,14 @@ router.post('/expenses/:id/decision', asyncRoute(async (req, res) => {
       throw new FarmError(409, 'This expense has already been decided.', 'ALREADY_DECIDED');
     }
     await farmAudit(client, { entityType: 'expense', entityId: expenseId, action: approve ? 'approved' : 'rejected', reason: note, actor: actorOf(req) });
+    const expense = row.rows[0];
+    if (expense.submitted_by && Number(expense.submitted_by) !== Number(req.user.id)) {
+      await notify(client, {
+        userId: expense.submitted_by, kind: 'farm_expense_decided',
+        params: { title: expenseTitle(expense), count: moneyText(expense), outcome: approve ? 'approved' : 'refused', reason: note.slice(0, 140) },
+        link: '#/farming/expenses', actor: req.user, eventKey: `farm_expense:${expenseId}:decided`
+      });
+    }
     return mapExpense(row.rows[0]);
   });
   send(res, decided);
@@ -988,6 +1017,14 @@ async function farmTeamIds(db) {
     [FARM_OPERATION]
   );
   return result.rows.map((row) => row.id);
+}
+
+// Who runs the farm day to day. With no Farming Manager, the Directors: work
+// waiting for an answer must reach somebody who can give it.
+async function farmManagerIds(db) {
+  const team = await farmTeamIds(db);
+  const managers = await db.query("SELECT id FROM users WHERE id = ANY($1::int[]) AND role = 'manager' ORDER BY id", [team]);
+  return managers.rowCount ? managers.rows.map((row) => row.id) : team;
 }
 
 // Runs one step of the report and, if it is refused, says where.
@@ -1077,14 +1114,14 @@ router.post('/daily-report', asyncRoute(async (req, res) => {
       const expense = await step({ cost: index, field: 'amount' }, () => recordExpense(client, req, {
         date, amount: cost.amount, currency: cost.currency || 'RWF', scope: cost.scope || SHARED_SCOPE,
         category: cost.category, description: cost.description, confirmDuplicate
-      }));
+      }, null, { quiet: true }));
       made.expenses.push(expense.id);
       keptCosts.push({ category: expense.category, amount: expense.amount, currency: expense.currency, animalTypeId: expense.animalTypeId, description: expense.description, status: expense.status });
     }
 
     let keptProblem = null;
     if (problem) {
-      const issue = await step({ problem: true, field: 'description' }, () => recordIssue(client, req, problem));
+      const issue = await step({ problem: true, field: 'description' }, () => recordIssue(client, req, problem, { quiet: true }));
       made.issue = issue.id;
       keptProblem = { kind: issue.kind, urgent: issue.urgent, description: issue.description };
     }
@@ -1167,6 +1204,14 @@ router.post('/issues/:id/resolve', asyncRoute(async (req, res) => {
     );
     if (!row.rowCount) throw new FarmError(404, 'Open issue not found.', 'NOT_FOUND');
     await farmAudit(client, { entityType: 'issue', entityId: issueId, action: 'resolved', reason: note, actor: actorOf(req) });
+    const issue = row.rows[0];
+    if (issue.raised_by && Number(issue.raised_by) !== Number(req.user.id)) {
+      await notify(client, {
+        userId: issue.raised_by, kind: 'farm_issue_resolved',
+        params: { title: issue.description.slice(0, 80), reason: note.slice(0, 140) },
+        link: '#/farming/problems', actor: req.user, eventKey: `farm_issue:${issueId}:resolved`
+      });
+    }
     return mapIssue(row.rows[0]);
   });
   send(res, resolved);
@@ -1258,6 +1303,12 @@ router.put('/budget/:month', asyncRoute(async (req, res) => {
       [`${month}-01`, Math.round(amount * 100) / 100, req.user.id, req.user.name]
     );
     await farmAudit(client, { entityType: 'budget', entityId: null, action: 'budget_set', details: { month, before: before.rows[0] ? Number(before.rows[0].amount_usd) : null, after: Number(row.rows[0].amount_usd) }, actor: actorOf(req) });
+    // Saving the same figure again is not news.
+    if (Number(before.rows[0]?.amount_usd ?? 0) !== Number(row.rows[0].amount_usd)) {
+      await notifyMany(client, await farmManagerIds(client), {
+        kind: 'farm_budget_set', params: { month, count: formatUsd(row.rows[0].amount_usd) }, link: '#/farming', actor: req.user
+      });
+    }
     return { month, budgetUsd: Number(row.rows[0].amount_usd) };
   });
   send(res, saved);

@@ -344,7 +344,7 @@ try {
   const confirmedSecond = await post(staff.token, '/api/farming/daily-report', { date: TODAY, animals: [{ measureId: duckEggs.id, produced: 4 }], confirmDuplicate: true });
   check('  and is saved when confirmed', confirmedSecond.status === 201, confirmedSecond.body);
 
-  const toldManager = (await pool.query("SELECT * FROM notifications WHERE user_id = $1 AND kind = 'farm_daily_report' AND actor_id = $2", [manager.id, staff.id])).rows;
+  const toldManager = (await pool.query("SELECT * FROM notifications WHERE user_id = $1 AND kind = 'farm_daily_report' AND actor_id = $2 ORDER BY id", [manager.id, staff.id])).rows;
   check('the Farming Manager is told once per report, not once per figure', toldManager.length === 2 && toldManager[0].params.count === 7, toldManager.map((row) => row.params));
   const toldDirector = (await pool.query("SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'farm_daily_report' AND actor_id = $2", [directorId, staff.id])).rows[0].n;
   check('  and so is the Director', toldDirector === 2, toldDirector);

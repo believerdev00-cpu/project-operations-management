@@ -8,6 +8,8 @@ import { migrateWeeklyModule } from './weeklySchema.js';
 import { migrateOrganizationModule } from './organizationSchema.js';
 import { migrateBoutiqueModule } from './boutiqueSchema.js';
 import { migrateFarmingModule } from './farmingSchema.js';
+import { migrateNotificationModule } from './notificationSchema.js';
+import { databaseAddress } from '../lib/environment.js';
 import { BUSINESS_OPERATIONS } from '../../shared/businessOperations.js';
 
 dotenv.config({ path: '.env.local' });
@@ -15,7 +17,8 @@ dotenv.config();
 
 const { Pool } = pg;
 
-const connectionString = process.env.DATABASE_URL;
+// Never the live one in a preview: see lib/environment.js.
+const connectionString = databaseAddress();
 
 if (!connectionString) {
   throw new Error('DATABASE_URL is required. Configure PostgreSQL before starting the API.');
@@ -538,6 +541,10 @@ export async function initDatabase() {
     // expenses, issues, budget and history. Its own tables only -- the
     // farming monthly plan and its activities are left exactly as they are.
     await migrateFarmingModule(pool);
+
+    // The delivery queue that carries notifications outside the app. It hangs
+    // off notifications and users only.
+    await migrateNotificationModule(pool);
 
   // The Director is identified by the role, not by a fixed username. Keyed on
   // username = 'admin', renaming that account -- which its owner is free to do

@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { fileStoreKey } from './environment.js';
 
 // Vercel caps a request body at 4.5 MB, and every upload goes through the API
 // so the record can be authorised before a byte is stored. The limit is the
@@ -27,7 +28,7 @@ export const MAX_EVIDENCE_BYTES = 4 * 1024 * 1024;
 export const MAX_EVIDENCE_FILES = 10;
 export const MAX_EVIDENCE_LABEL = '4 MB';
 
-const blobToken = process.env.BLOB_READ_WRITE_TOKEN || '';
+const blobToken = fileStoreKey();
 export const usingBlobStore = Boolean(blobToken);
 const BLOB_API = 'https://blob.vercel-storage.com';
 const BLOB_API_VERSION = '7';

@@ -15,33 +15,49 @@
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10000;
+// The tests point this at a fake Resend on this machine. Nothing else may: an
+// address set here receives every email and the key with it.
+export const resendUrl = () => {
+  const override = process.env.RESEND_API_URL || '';
+  return /^http:\/\/(127\.0\.0\.1|localhost):\d+(\/|$)/.test(override) ? override : RESEND_URL;
+};
 
 export function emailConfigured() {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
 
-export async function sendEmail({ to, subject, text, html }) {
-  if (!emailConfigured()) return { sent: false, reason: 'not_configured' };
+// Answers { sent, status, id, error, reason }. `status` is Resend's HTTP answer
+// (0 when there was none) and `error` its error name (`validation_error`,
+// `rate_limit_exceeded` ...): the notification queue decides from those whether
+// to try again. `idempotencyKey` makes Resend send one email however many times
+// the same request reaches it in 24 hours.
+export async function sendEmail({ to, subject, text, html, idempotencyKey = '', timeoutMs = TIMEOUT_MS }) {
+  if (!emailConfigured()) return { sent: false, status: 0, reason: 'not_configured' };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(RESEND_URL, {
+    const response = await fetch(resendUrl(), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
+      },
       body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject, text, html }),
       signal: controller.signal
     });
+    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      // The service's own words, never the key: enough to tell an unverified
-      // domain from a rate limit in the server log.
-      const detail = await response.text().catch(() => '');
-      console.error(`Email to the partner was not sent: ${response.status} ${detail.slice(0, 300)}`);
-      return { sent: false, reason: 'refused' };
+      // The status and Resend's error name only. Its message can repeat the
+      // address it refused, and the server log is not the place for that.
+      const error = typeof body?.name === 'string' ? body.name.slice(0, 40) : '';
+      console.error(`An email was not sent: ${response.status} ${error}`.trim());
+      return { sent: false, status: response.status, error, reason: 'refused' };
     }
-    return { sent: true };
+    return { sent: true, status: response.status, id: typeof body?.id === 'string' ? body.id : '' };
   } catch (error) {
-    console.error(`Email to the partner was not sent: ${error.name === 'AbortError' ? 'timed out' : error.message}`);
-    return { sent: false, reason: 'unreachable' };
+    const late = error.name === 'AbortError';
+    console.error(`An email was not sent: ${late ? 'timed out' : error.cause?.code || error.name}`);
+    return { sent: false, status: 0, reason: late ? 'timeout' : 'unreachable' };
   } finally {
     clearTimeout(timer);
   }

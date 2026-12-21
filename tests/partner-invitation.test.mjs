@@ -69,6 +69,8 @@ try {
   const accepted = await call(null, 'POST', `/api/auth/invitation/${first}`, { password: PASSWORD });
   check('takes a good password and signs them in', accepted.status === 200 && accepted.body.token && accepted.body.user?.role === 'partner', accepted.body);
   check('with nothing left to change', accepted.body.user?.mustChangePassword === false, accepted.body.user);
+  const proven = (await pool.query('SELECT email_verified_at FROM users WHERE id = $1', [created.body.id])).rows[0];
+  check('a link passed on by hand proves nothing about the address', proven && !proven.email_verified_at, proven);
   const session = await call(accepted.body.token, 'GET', '/api/auth/session');
   check('the session it gives works', session.status === 200 && session.body.user?.username === 'zz-inv-one', session.body);
   const login = await call(null, 'POST', '/api/auth/login', { username: 'zz-inv-one', password: PASSWORD });
@@ -105,6 +107,12 @@ try {
   check('and cannot set a password', expiredUse.status === 410, expiredUse.body);
   const listedTwo = (await call(director.token, 'GET', '/api/partners')).body.partners.find((p) => p.id === two.body.id);
   check('the register says it expired', listedTwo?.invitation?.expired === true, listedTwo?.invitation);
+  // As if the email had gone out: opening it proves the inbox.
+  const mailed = tokenOf((await call(director.token, 'POST', `/api/partners/${two.body.id}/invite`, {})).body.invitationResult?.link);
+  await pool.query('UPDATE account_invitations SET emailed_at = NOW() WHERE user_id = $1 AND used_at IS NULL', [two.body.id]);
+  const openedMail = await call(null, 'POST', `/api/auth/invitation/${mailed}`, { password: PASSWORD });
+  const provenTwo = (await pool.query('SELECT email_verified_at FROM users WHERE id = $1', [two.body.id])).rows[0];
+  check('an EMAILED invitation, once opened, proves the address, so notifications may be emailed there', openedMail.status === 200 && Boolean(provenTwo?.email_verified_at), { status: openedMail.status, provenTwo });
   const fresh = tokenOf((await call(director.token, 'POST', `/api/partners/${two.body.id}/invite`, {})).body.invitationResult?.link);
   await call(director.token, 'PATCH', `/api/partners/${two.body.id}/status`, { status: 'suspended' });
   check('a suspended partner\'s link reads as gone', (await call(null, 'GET', `/api/auth/invitation/${fresh}`)).status === 410);

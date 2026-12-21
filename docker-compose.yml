@@ -19,8 +19,10 @@ services:
       POSTGRES_PASSWORD: ops_local_dev
       POSTGRES_DB: project_ops
     ports:
-      # Host 5433, so a Postgres already installed on 5432 keeps working.
-      - '5433:5432'
+      # Host 5433, so a Postgres already installed on 5432 keeps working. Where
+      # another project has 5433, put OPS_DB_PORT=5434 in `.env` and the same port
+      # in DATABASE_URL.
+      - '${OPS_DB_PORT:-5433}:5432'
     volumes:
       - ops-db-data:/var/lib/postgresql/data
     healthcheck:

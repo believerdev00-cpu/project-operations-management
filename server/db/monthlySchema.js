@@ -471,7 +471,7 @@ const statements = [
   //
   // One row per person per event: "your October plan has been assigned", "your
   // report was returned: <reason>", "Mining's report is waiting for you". This
-  // is the only delivery channel there is -- nothing sends email or SMS, and
+  // is what the bell shows; sending outside the app is notificationSchema.js, and
   // nothing pretends to. A row exists once it is written and is read once the
   // person opens it; there is no "delivered" state to fake.
   //
@@ -549,7 +549,23 @@ export const NOTIFICATION_KINDS = [
   // Weekly plans (server/routes/weeklyPlans.js): a project manager asks for a
   // week's money (to the Directors); the Director's answer (to that manager).
   'week_requested',
-  'week_decided'
+  'week_decided',
+  // The farm between its daily reports: a problem raised (urgent ones to the
+  // Directors too) and solved; a team member's cost waiting and answered; the
+  // month's budget set.
+  'farm_issue_raised',
+  'farm_issue_urgent',
+  'farm_issue_resolved',
+  'farm_expense_submitted',
+  'farm_expense_decided',
+  'farm_budget_set',
+  // A till closed with less, or more, than it should hold.
+  'boutique_till_short',
+  'boutique_till_over',
+  // What the Director changed about somebody's own account.
+  'account_assignment_changed',
+  'account_password_reset',
+  'account_recovered'
 ];
 
 export async function migrateMonthlyModule(pool) {

@@ -32,6 +32,38 @@ it has no disk and no database of its own. Two free services fill those in:
 6. Open the address Vercel gives you, sign in as `admin` with that starting
    password, and choose your own when asked.
 
+**Previews are off, and could not touch live data if they were on.** Only
+`master` is built (`ignoreCommand` in `vercel.json`). Vercel gives Preview the same
+`DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` as Production, so the code refuses both
+in a preview (`server/lib/environment.js`): to use previews, give them
+`PREVIEW_DATABASE_URL` (a separate Neon branch or project) and
+`PREVIEW_BLOB_READ_WRITE_TOKEN`, for Preview only, and remove `ignoreCommand`. This
+protects builds made from code that has it; a preview built from an older branch
+does not, so old preview deployments should be deleted.
+
+**Notifications on phones and computers** need three more variables, for
+Production only: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (one pair, made once
+with `npx web-push generate-vapid-keys` and never changed) and `VAPID_SUBJECT`.
+Without them the app works as before and the bell is the only notification.
+Messages are sent straight after the change they announce.
+
+**Retries need nobody in the app.** A message that fails books its own retry
+through Vercel Queues (`server/lib/wakeups.js`; included in the Hobby plan, no
+setting) and `api/deliveries-wake.js`, which only Vercel can call, sends it at
+that minute: after 1 min, 5 min, 30 min, 2 h and 12 h, then never again. Nothing
+runs when there is nothing to retry, so the database can sleep. Once a day the
+cron in `vercel.json` looks for anything left behind; it needs `CRON_SECRET`
+(any random 32 characters, Production only). A cron more frequent than daily
+fails the deployment on Hobby.
+
+**Email** (partner invitations, address codes and notification emails) needs,
+for Production only, `RESEND_API_KEY` (Sending access), `EMAIL_FROM` (an address
+on a domain verified in Resend) and `APP_URL` (the site's address, for the link
+in each email). A notification is emailed only to an address its owner proved
+with a code, or a partner's invited address once the invitation was opened;
+it names the topic, never an amount, a name or a reason. Each one is sent
+with Resend's `Idempotency-Key`, so a retry is never a second email.
+
 What is different on Vercel, and why:
 
 - **Uploads are capped at 4 MB per file** (the app enforces the same limit

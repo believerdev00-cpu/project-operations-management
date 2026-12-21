@@ -7,8 +7,9 @@
 // the partner allowlist in authMiddleware (/api/partner/ needs the slash).
 
 import express from 'express';
-import { pool } from '../db/database.js';
+import { pool, safeRollback } from '../db/database.js';
 import { asyncRoute, isAdmin, parseId } from '../lib/http.js';
+import { notify } from '../lib/notifications.js';
 import { commentBody, loadThreads, unreadForDirector } from '../lib/partnerComments.js';
 
 const router = express.Router();
@@ -55,11 +56,27 @@ router.post('/:id/replies', asyncRoute(async (req, res) => {
   const text = commentBody(req.body?.body);
   if (text.error) return res.status(400).json({ message: text.error });
 
-  await pool.query(
-    `INSERT INTO partner_comments (partner_id, sector, subject_type, subject_id, parent_id, author_id, author_name, author_role, body)
-     SELECT partner_id, sector, subject_type, subject_id, id, $2, $3, 'super-admin', $4 FROM partner_comments WHERE id = $1`,
-    [id, req.user.id, req.user.name, text.body]
-  );
+  // The answer and the notice of it are one change: the partner used to find
+  // out only by opening their messages again.
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const answered = await client.query(
+      `INSERT INTO partner_comments (partner_id, sector, subject_type, subject_id, parent_id, author_id, author_name, author_role, body)
+       SELECT partner_id, sector, subject_type, subject_id, id, $2, $3, 'super-admin', $4 FROM partner_comments WHERE id = $1
+       RETURNING partner_id`,
+      [id, req.user.id, req.user.name, text.body]
+    );
+    await notify(client, {
+      userId: answered.rows[0]?.partner_id, kind: 'partner_reply', params: { reason: text.body.slice(0, 140) }, link: '#/messages', actor: req.user
+    });
+    await client.query('COMMIT');
+  } catch (error) {
+    await safeRollback(client);
+    throw error;
+  } finally {
+    client.release();
+  }
   // Answering a thread is reading it.
   await markRead(id);
   const [updated] = await loadThreads({ threadId: id });

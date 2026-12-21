@@ -372,7 +372,7 @@ router.put('/:id/projects', asyncRoute(async (req, res) => {
     // the bell in their own portal. Nothing is said about one taken away.
     for (const project of found.rows.filter((row) => !before.has(row.id))) {
       await notify(client, {
-        userId: partner.id, kind: 'partner_shared', params: { project: project.name }, link: '#/overview', actor: req.user
+        userId: partner.id, kind: 'partner_shared', params: { project: project.name, projectId: project.id }, link: '#/overview', actor: req.user
       });
     }
     await client.query('COMMIT');
@@ -420,6 +420,9 @@ router.patch('/:id/password', asyncRoute(async (req, res) => {
     [req.params.id, await hashPassword(password), new Date()]
   );
   if (!result.rowCount) return res.status(404).json({ message: 'External partner not found.' });
+
+  await pool.query('DELETE FROM push_devices WHERE user_id = $1', [result.rows[0].id]);
+  await notify(pool, { userId: result.rows[0].id, kind: 'account_password_reset', actor: req.user });
 
   const partner = await loadPartner(req.params.id);
   res.json({ ...partner, message: 'Password updated. That partner must sign in again.' });

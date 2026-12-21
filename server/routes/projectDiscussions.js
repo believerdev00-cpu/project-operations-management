@@ -87,7 +87,7 @@ router.post('/:id/replies', asyncRoute(async (req, res) => {
     );
     // An answer is read by the partners in the conversation, and tells them.
     await notifyMany(client, await threadPartnerIds(client, thread.id), {
-      kind: 'partner_reply', params: { reason: text.body.slice(0, 140) }, link: '#/projects', actor: req.user
+      kind: 'partner_reply', params: { reason: text.body.slice(0, 140), projectId: thread.project_id }, link: '#/projects', actor: req.user
     });
     await client.query('COMMIT');
   } catch (error) {

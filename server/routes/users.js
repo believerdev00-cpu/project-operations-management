@@ -286,6 +286,13 @@ router.patch('/:id/password', adminOnly('Only the Director can change a password
   );
   if (!result.rowCount) return res.status(404).json({ message: 'Account not found.' });
 
+  // Phones signed in with the old password stop being told anything.
+  await pool.query('DELETE FROM push_devices WHERE user_id = $1', [result.rows[0].id]);
+  // Waiting under their bell once they sign in with it.
+  if (Number(result.rows[0].id) !== Number(req.user.id)) {
+    await notify(pool, { userId: result.rows[0].id, kind: 'account_password_reset', actor: req.user });
+  }
+
   const account = await loadAccount(req.params.id);
   res.json({ ...account, message: 'Password updated. That user must sign in again.' });
 }));
@@ -319,7 +326,10 @@ router.patch('/:id/status', adminOnly('Only the Director can suspend or reactiva
   await recordOrganization(pool, req.user, status === 'active' ? 'account_reactivated' : 'account_suspended', {
     subjectUserId: account.id, subjectName: account.name, detail: { role: account.role }
   });
-  if (status === 'active') return res.json({ ...account, message: `${account.name} can sign in again.` });
+  if (status === 'active') {
+    await notify(pool, { userId: account.id, kind: 'account_recovered', actor: req.user });
+    return res.json({ ...account, message: `${account.name} can sign in again.` });
+  }
 
   const held = await pool.query(
     `SELECT
@@ -609,11 +619,13 @@ router.delete('/:id', adminOnly('Only the Director can delete an account.'), asy
       // matches. password_changed_at ends every session already open.
       await client.query(
         `UPDATE users SET status = 'deleted', deleted_at = NOW(), deleted_by = $2,
-                username = $3, password_hash = '!deleted', email = NULL, password_changed_at = NOW(),
+                username = $3, password_hash = '!deleted', email = NULL, email_verified_at = NULL, phone = NULL, phone_verified_at = NULL, password_changed_at = NOW(),
                 must_change_password = FALSE, covers_all_sectors = FALSE, manager_id = NULL
           WHERE id = $1`,
         [userId, req.user.id, `deleted-${userId}-${Date.now().toString(36)}`]
       );
+      await client.query('DELETE FROM push_devices WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM contact_confirmations WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM manager_operations WHERE manager_id = $1', [userId]);
       await client.query('DELETE FROM team_members WHERE user_id = $1', [userId]);
       await recordOrganization(client, req.user, 'account_deleted', { subjectUserId: userId, subjectName: target.name, detail: { role: target.role, outcome: 'closed', records: references, waiting, handedTo: handover?.successor.name || null, handedOver: handover?.moved || null } });
@@ -770,6 +782,13 @@ router.patch('/:id/assignment', adminOnly('Only the Director can change an assig
       await recordOrganization(client, req.user, 'reporting_changed', {
         subjectUserId: target.id, subjectName: target.name, detail: { from: target.manager_id, to: managerId }
       });
+    }
+    // Where somebody works or who they answer to changed: they are told, in the
+    // same transaction. Saving the form unchanged tells nobody.
+    const placeBefore = target.covers_all_sectors ? 'all' : [...(target.operations || [])].sort().join();
+    const placeAfter = coversAll ? 'all' : [...operations].sort().join();
+    if (placeBefore !== placeAfter || Number(managerId || 0) !== Number(target.manager_id || 0)) {
+      await notify(client, { userId: target.id, kind: 'account_assignment_changed', actor: req.user });
     }
     await client.query('COMMIT');
   } catch (error) {

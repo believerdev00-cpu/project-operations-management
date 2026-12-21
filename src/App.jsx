@@ -1,5 +1,6 @@
 import { clearSession, readSession, refreshSession, writeSession } from './session.js';
 import PlanTicker from './PlanTicker.jsx';
+import { forgetOnExpiry, forgetOnSignOut, syncDevice } from './push.js';
 import { serverText } from './serverText.js';
 import { API_ERROR_CODES, MONEY_ERROR_CODES } from '../shared/apiErrors.js';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 // and date formatting -- now lives in its own module, which is what lets a
 // bundler put them in separate files at all.
 const MovementModule = lazy(() => import('./MovementModule.jsx'));
+const NotificationSettings = lazy(() => import('./NotificationSettings.jsx'));
 const PartnerPortal = lazy(() => import('./PartnerPortal.jsx'));
 const ExternalPartners = lazy(() => import('./ExternalPartners.jsx'));
 const MonthlyPlans = lazy(() => import('./MonthlyPlans.jsx'));
@@ -196,6 +198,88 @@ function apiErrorText(payload, t) {
 // dead session into a sign-out, and reports failures in words a reader can act
 // on -- the method, status and URL go to the console for whoever is debugging,
 // not onto the screen.
+// What the system has told this account, kept up to date while the page is being
+// looked at: asked for again every 30 seconds, and at once when the reader
+// comes back to the tab. It used to move only when they did something, so a
+// Director with the app open all morning saw nothing arrive. A hidden tab asks
+// for nothing.
+//
+// An answer is thrown away when a line was marked read after it was asked for,
+// or while the mark was still on its way: it would show the line unread again.
+const NOTICE_REFRESH_MS = 30000;
+const NO_NOTICES = { items: [], unread: 0 };
+
+function useNotices(fetchJson, limit, navigate, onError, user) {
+  const [notices, setNotices] = useState(NO_NOTICES);
+  const marks = useRef(0);
+  const asked = useRef(0);
+  const askedAt = useRef(0);
+  const failed = useRef(onError);
+  failed.current = onError;
+  const savedLanguage = useRef(user.language);
+
+  const refresh = useCallback(async () => {
+    const request = ++asked.current;
+    const marked = marks.current;
+    askedAt.current = Date.now();
+    const value = await fetchJson(`/api/notifications?limit=${limit}`);
+    if (request === asked.current && marked === marks.current) setNotices(value);
+  }, [fetchJson, limit]);
+
+  useEffect(() => {
+    const ask = () => { if (document.visibilityState === 'visible') refresh().catch(() => {}); };
+    const timer = setInterval(ask, NOTICE_REFRESH_MS);
+    const back = () => { if (Date.now() - askedAt.current > 5000) ask(); };
+    document.addEventListener('visibilitychange', back);
+    // From the service worker (public/sw.js): a notification has just reached
+    // this device, or was pressed while the app was open behind it.
+    const worker = navigator.serviceWorker;
+    const fromWorker = ({ data }) => {
+      if (data?.type === 'notice-arrived') refresh().catch(() => {});
+      if (data?.type === 'notice-open' && /^#\//.test(data.hash || '')) { navigate(data.hash); refresh().catch(() => {}); }
+    };
+    worker?.addEventListener('message', fromWorker);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
+      worker?.removeEventListener('message', fromWorker);
+    };
+  }, [refresh, navigate]);
+
+  // Once per sign-in: this browser's registration, and the language messages to
+  // this person are written in -- the one they are reading the app in.
+  const { language } = useI18n();
+  useEffect(() => { syncDevice(fetchJson, user.id).catch((error) => console.warn('This device could not be registered:', error.message)); }, [fetchJson, user.id]);
+  useEffect(() => {
+    if (language === savedLanguage.current) return;
+    savedLanguage.current = language;
+    fetchJson('/api/notifications/settings', { method: 'PUT', body: JSON.stringify({ language }) }).catch(() => {});
+  }, [fetchJson, language]);
+
+  // Reflected on screen at once, so the count drops under the finger.
+  const open = useCallback((notice) => {
+    if (!notice.read) {
+      marks.current += 1;
+      setNotices((current) => ({
+        items: current.items.map((item) => (item.id === notice.id ? { ...item, read: true } : item)),
+        unread: Math.max(0, current.unread - 1)
+      }));
+      fetchJson(`/api/notifications/${notice.id}/read`, { method: 'PATCH' }).catch(() => {}).finally(() => { marks.current += 1; });
+    }
+    if (notice.link) navigate(notice.link);
+  }, [fetchJson, navigate]);
+
+  const markAll = useCallback(() => {
+    marks.current += 1;
+    setNotices((current) => ({ items: current.items.map((item) => ({ ...item, read: true })), unread: 0 }));
+    fetchJson('/api/notifications/read-all', { method: 'POST' })
+      .catch((markError) => failed.current(markError.message))
+      .finally(() => { marks.current += 1; });
+  }, [fetchJson]);
+
+  return { notices, refreshNotices: refresh, openNotice: open, markAllNotices: markAll };
+}
+
 function useApi(token, onExpired) {
   const t = useT();
   const translator = useRef(t);
@@ -362,10 +446,13 @@ function App() {
   // Signing out on purpose also forgets the page: whoever signs in next starts
   // on their own dashboard, not on the record the last person had open. An
   // expired session keeps it, so signing back in returns to the same place.
+  // The device stops receiving notifications too: the next person to hold a
+  // shared phone must not be told the last one's business.
   const signOut = useCallback(() => {
     window.history.replaceState(null, '', '#/');
+    if (user) forgetOnSignOut(token, user.id).catch(() => {});
     endSession('');
-  }, [endSession]);
+  }, [endSession, token, user]);
 
   const startSession = useCallback((nextToken, nextUser, welcomeMessage = '') => {
     writeStorage('ops-token', nextToken);
@@ -390,6 +477,15 @@ function App() {
     window.history.replaceState(null, '', '#/');
     setHash('#/');
   }, []);
+
+  // Nobody signed in on this screen, however that came about: this browser
+  // stops being told the last person's business.
+  const lastSignedIn = useRef(null);
+  const signedInId = token ? user?.id ?? null : null;
+  useEffect(() => {
+    if (token) { lastSignedIn.current = signedInId; return; }
+    forgetOnExpiry(lastSignedIn.current).catch((error) => console.warn('Notifications could not be ended here:', error));
+  }, [token, signedInId]);
 
   // The stored account is a snapshot. It is confirmed against the API on every
   // start, and replaced with what the API says -- a manager moved to another
@@ -639,7 +735,7 @@ function NavIcon({ id }) {
 // A partner gets the bell too, for the one event written to them: a project
 // the Director shared with them. /api/notifications only ever returns the
 // reader's own rows.
-function NotificationBell({ notices, onOpen, onMarkAll, compact = false }) {
+function NotificationBell({ notices, onOpen, onMarkAll, onSettings, compact = false }) {
   const { language, t } = useI18n();
   const [open, setOpen] = useState(false);
   const panel = useRef(null);
@@ -682,7 +778,7 @@ function NotificationBell({ notices, onOpen, onMarkAll, compact = false }) {
           </button>
         </li>)}
       </ul> : <p className="notice-empty">{t('notice.none')}</p>}
-      <p className="notice-foot">{t('notice.inAppOnly')}</p>
+      {onSettings && <button type="button" className="text-btn notice-foot" onClick={() => { setOpen(false); onSettings(); }}>{t('notify.open')}</button>}
     </div>}
   </div>;
 }
@@ -690,11 +786,13 @@ function NotificationBell({ notices, onOpen, onMarkAll, compact = false }) {
 function AppShell({
   user, subtitle, brandLinks = null, navLabel, nav = [], bottomNav = null, activeId, onNavigate, sidebarContent, eyebrow, title,
   badge = 0, onBadge, online, refreshing, onRefresh, onLogout, onChangePassword, accountLines = [], children,
-  notices = null, onOpenNotice, onMarkAllNotices, ticker = null
+  notices = null, onOpenNotice, onMarkAllNotices, fetchJson, ticker = null
 }) {
   const { language, setLanguage, t } = useI18n();
   const phone = useMediaQuery(PHONE_QUERY);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const openSettings = useCallback(() => { setDrawerOpen(false); setNotifyOpen(true); }, []);
   const sidebar = useRef(null);
   const menuButton = useRef(null);
   const drawerActive = phone && drawerOpen;
@@ -741,12 +839,13 @@ function AppShell({
       <span className="mobile-title">{title}</span>
       {!bottomNav && badge > 0 && <button className="mobile-badge" type="button" onClick={onBadge}
         aria-label={fill(t('app.waitingOnYou'), { count: badge })}>{badge}</button>}
-      {notices && <NotificationBell notices={notices} onOpen={onOpenNotice} onMarkAll={onMarkAllNotices} compact />}
+      {notices && <NotificationBell notices={notices} onOpen={onOpenNotice} onMarkAll={onMarkAllNotices} onSettings={openSettings} compact />}
       {onRefresh && <button className="icon-btn" type="button" onClick={onRefresh} disabled={refreshing} aria-label={t('action.refresh')}>
         <span className={refreshing ? 'refresh-glyph spinning' : 'refresh-glyph'} aria-hidden="true">&#8635;</span>
       </button>}
     </header>
     <div className="drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />
+    {notifyOpen && <Suspense fallback={null}><NotificationSettings user={user} fetchJson={fetchJson} onClose={() => setNotifyOpen(false)} /></Suspense>}
 
     <aside
       id="app-sidebar"
@@ -797,6 +896,7 @@ function AppShell({
         <div className="sidebar-label">{t('app.signedInAs')}</div>
         <strong>{user.name}</strong>
         {accountLines.map((line) => <span key={line}>{line}</span>)}
+        {notices && <button className="account-btn" onClick={openSettings} type="button">{t('notify.open')}</button>}
         {onChangePassword && <button className="account-btn" onClick={() => { setDrawerOpen(false); onChangePassword(); }} type="button">{t('account.changeMyPassword')}</button>}
         <button className="logout-btn" onClick={onLogout} type="button">{t('app.signOut')}</button>
       </div>
@@ -812,7 +912,7 @@ function AppShell({
           <span className={online ? 'connection-dot' : 'connection-dot offline'} aria-hidden="true" title={online ? t('app.online') : t('app.offlineShort')} />
           <span role="status" className={online && !refreshing ? 'sr-only' : undefined}>{online ? (refreshing ? t('app.refreshing') : t('app.online')) : t('app.offlineShort')}</span>
           {onRefresh && <button className="text-btn" type="button" onClick={onRefresh} disabled={refreshing}>{t('action.refresh')}</button>}
-          {notices && <NotificationBell notices={notices} onOpen={onOpenNotice} onMarkAll={onMarkAllNotices} />}
+          {notices && <NotificationBell notices={notices} onOpen={onOpenNotice} onMarkAll={onMarkAllNotices} onSettings={openSettings} />}
         </div>
       </header>
       {/* The strip along the top of every page -- a manager's month, sliding
@@ -879,28 +979,8 @@ function PartnerWorkspace({ token, user, onLogout, onExpired, onSessionRenewed, 
   const [reloadKey, setReloadKey] = useState(0);
   const tab = PARTNER_TABS.includes(route.view) ? route.view : 'overview';
   // What the Director has told this partner (a project shared with them).
-  const [notices, setNotices] = useState({ items: [], unread: 0 });
-  useEffect(() => {
-    let cancelled = false;
-    fetchJson('/api/notifications?limit=20')
-      .then((value) => { if (!cancelled) setNotices(value); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [fetchJson, reloadKey]);
-  const openNotice = useCallback((notice) => {
-    if (!notice.read) {
-      setNotices((current) => ({
-        items: current.items.map((item) => (item.id === notice.id ? { ...item, read: true } : item)),
-        unread: Math.max(0, current.unread - 1)
-      }));
-      fetchJson(`/api/notifications/${notice.id}/read`, { method: 'PATCH' }).catch(() => {});
-    }
-    if (notice.link) navigate(notice.link);
-  }, [fetchJson, navigate]);
-  const markAllNotices = useCallback(() => {
-    setNotices((current) => ({ items: current.items.map((item) => ({ ...item, read: true })), unread: 0 }));
-    fetchJson('/api/notifications/read-all', { method: 'POST' }).catch((markError) => setError(markError.message));
-  }, [fetchJson]);
+  const { notices, refreshNotices, openNotice, markAllNotices } = useNotices(fetchJson, 20, navigate, setError, user);
+  useEffect(() => { refreshNotices().catch(() => {}); }, [refreshNotices, reloadKey]);
 
   useEffect(() => {
     if (route.view !== tab) navigate(buildHash(tab), { replace: true });
@@ -932,6 +1012,7 @@ function PartnerWorkspace({ token, user, onLogout, onExpired, onSessionRenewed, 
     notices={notices}
     onOpenNotice={openNotice}
     onMarkAllNotices={markAllNotices}
+    fetchJson={fetchJson}
     accountLines={[t('role.partner'), t('partners.viewOnly')]}
   >
     <Banners message={message} error={error} onDismissError={clearError} onDismissMessage={() => setMessage('')} />
@@ -980,9 +1061,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
   const [loadState, setLoadState] = useState('loading');
   const [refreshing, setRefreshing] = useState(false);
   const [summary, setSummary] = useState({ summary: {}, sectors });
-  // What the system has told this account, with the unread count. Loaded with
-  // everything else and after every action, so the bell moves with the work.
-  const [notices, setNotices] = useState({ items: [], unread: 0 });
+
   const [projects, setProjects] = useState([]);
   const [activities, setActivities] = useState([]);
   const [managers, setManagers] = useState([]);
@@ -1184,6 +1263,9 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
   // ---- loading ----------------------------------------------------------------
   // Each load is numbered and only the newest may write, so two refreshes that
   // cross in flight cannot leave the older data on screen.
+  // What the system has told this account, with the unread count. Loaded with
+  // everything else and after every action, and by itself in between.
+  const { notices, refreshNotices, openNotice, markAllNotices } = useNotices(fetchJson, 40, navigate, fail, user);
   const latestLoad = useRef(0);
   const lastLoadedAt = useRef(0);
 
@@ -1199,14 +1281,13 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
       isDirector ? fetchJson('/api/users') : Promise.resolve(emptyRegister),
       isDirector ? fetchJson('/api/partners') : Promise.resolve(emptyPartnerRegister),
       fetchJson('/api/rates'),
-      fetchJson('/api/notifications?limit=40'),
+      refreshNotices(),
       isDirector ? fetchJson('/api/partner-comments') : Promise.resolve({ unread: 0, threads: [] })
     ]);
     if (requestNumber !== latestLoad.current) return;
     setRefreshing(false);
 
-    const [summaryResult, projectResult, activityResult, managerResult, queueResult, peopleResult, userResult, partnerResult, rateResult, noticeResult, inboxResult] = results;
-    if (noticeResult.status === 'fulfilled') setNotices(noticeResult.value);
+    const [summaryResult, projectResult, activityResult, managerResult, queueResult, peopleResult, userResult, partnerResult, rateResult, , inboxResult] = results;
     const criticalFailure = [summaryResult, projectResult, activityResult].find((result) => result.status === 'rejected');
     if (criticalFailure) {
       setLoadState((current) => (current === 'ready' ? 'ready' : 'failed'));
@@ -1253,7 +1334,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
         ...(fallback && fallback.sector !== current.sector ? { categoryChoice: '', category: '', assignedTo: '' } : {})
       };
     });
-  }, [fetchJson, isDirector, fail]);
+  }, [fetchJson, isDirector, fail, refreshNotices]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -2370,23 +2451,6 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
   const openQueueItem = (item) => (item.ref ? navigate(buildHash('movements', item.id)) : openActivity(item.id));
   const onModuleChanged = useCallback(() => { loadData(); }, [loadData]);
 
-  // Opening a notification marks it read and goes where the event happened.
-  // The read mark is written first and reflected locally, so the count drops
-  // at once; the server's answer is what the next load shows.
-  const openNotice = useCallback(async (notice) => {
-    if (!notice.read) {
-      setNotices((current) => ({
-        items: current.items.map((item) => (item.id === notice.id ? { ...item, read: true } : item)),
-        unread: Math.max(0, current.unread - 1)
-      }));
-      fetchJson(`/api/notifications/${notice.id}/read`, { method: 'PATCH' }).catch(() => {});
-    }
-    if (notice.link) navigate(notice.link);
-  }, [fetchJson, navigate]);
-  const markAllNotices = useCallback(async () => {
-    setNotices((current) => ({ items: current.items.map((item) => ({ ...item, read: true })), unread: 0 }));
-    try { await fetchJson('/api/notifications/read-all', { method: 'POST' }); } catch (markError) { fail(markError.message); }
-  }, [fetchJson, fail]);
 
   // ---- the page ------------------------------------------------------------------
 
@@ -2756,6 +2820,7 @@ function InternalWorkspace({ token, user, onLogout, onExpired, onSessionRenewed,
     notices={notices}
     onOpenNotice={openNotice}
     onMarkAllNotices={markAllNotices}
+    fetchJson={fetchJson}
     ticker={isManager ? <PlanTicker user={user} fetchJson={fetchJson} reloadKey={summary} onOpenPlan={openPlanRoute} /> : null}
     onChangePassword={() => changeOwnPassword().catch((changeError) => fail(changeError.message))}
     accountLines={[

@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.127.0",
+    "@vercel/functions": "^3.13.0",
+    "@vercel/queue": "^0.12.1",
     "archiver": "^5.3.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
@@ -29,7 +31,8 @@
     "pdfkit": "^0.20.2",
     "pg": "^8.13.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.2.0",

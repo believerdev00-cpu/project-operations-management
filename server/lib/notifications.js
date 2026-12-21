@@ -6,35 +6,41 @@
 // that their finished work was accepted; the Director learns a report or a
 // piece of work is waiting for them.
 //
-// WHAT THIS IS NOT. There is no email, SMS or push behind it, and nothing here
-// claims there is. A notification is "written" the moment the row lands and
-// "read" when the person opens it, and those are the only two states the app
-// shows. Adding an outbound channel later means adding it here, once, behind
-// `notify` -- the routes only say what happened and to whom.
+// OUTSIDE THE APP. `notify` also queues the notice for every outside channel
+// that is set up and wanted by the person (deliveries.js), in the same
+// transaction. The routes still only say what happened and to whom, and never
+// wait for, or fail because of, a message being sent. Under the bell there are
+// still only two states: written, and read.
 //
 // `notify` takes the transaction client when it is called inside one, so the
 // notification commits with the change it describes and never survives a
 // rollback on its own. Called with the pool after a commit it works the same.
 
 import { NOTIFICATION_KINDS } from '../db/monthlySchema.js';
+import { enqueue } from './deliveries.js';
 
 // Writes one notification. `params` is whatever the sentence for that kind needs
 // in the reader's language (operation id, month key, reason, record title);
-// the browser does the wording. Returns the new row's id.
+// the browser does the wording. `eventKey` names an event that can only happen
+// once ("farm_expense:12:decided"); the same key never tells the same person
+// twice. Returns the new row's id, or null when nothing was written.
 export async function notify(db, {
-  userId, kind, params = {}, link = '', planId = null, activityId = null, actor = null
+  userId, kind, params = {}, link = '', planId = null, activityId = null, actor = null, eventKey = null
 }) {
   if (!userId) return null;
   if (!NOTIFICATION_KINDS.includes(kind)) throw new Error(`Unknown notification kind: ${kind}`);
   const inserted = await db.query(
-    `INSERT INTO notifications (user_id, kind, params, link, plan_id, activity_id, actor_id, actor_name)
-     VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8) RETURNING id`,
+    `INSERT INTO notifications (user_id, kind, params, link, plan_id, activity_id, actor_id, actor_name, event_key)
+     VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT (user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING RETURNING id`,
     [
       userId, kind, JSON.stringify(params || {}), link || '',
-      planId, activityId, actor?.id ?? null, actor?.name ?? ''
+      planId, activityId, actor?.id ?? null, actor?.name ?? '', eventKey
     ]
   );
-  return inserted.rows[0].id;
+  const id = inserted.rows[0]?.id ?? null;
+  if (id) await enqueue(db, { notificationId: id, userId, kind });
+  return id;
 }
 
 // The same event to several people -- the Director's office is every active

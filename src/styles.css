@@ -135,7 +135,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; }
 /* Sits above "Sign out", so the sign-out keeps its own spacing below it. */
 .account-btn { width: 100%; margin-top: 14px; padding: 11px; border: 1px solid rgba(255,255,255,.18); border-radius: 5px; color: #dce7f1; background: transparent; font-weight: 700; text-align: left; }
 .account-btn:hover { background: rgba(255,255,255,.08); }
-.account-btn + .logout-btn { margin-top: 8px; }
+.account-btn + .logout-btn, .account-btn + .account-btn { margin-top: 8px; }
 /* A short plain sentence under a field: what the value is for, not a label. */
 .field-hint { display: block; margin: 2px 0 0; color: var(--muted); font-size: .88rem; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: 1.4; }
 .login-card .field-hint { margin-top: 10px; }
@@ -1163,6 +1163,17 @@ td .operation-checks { display: grid; gap: 0; }
 .notice-item small { color: var(--muted); font-size: max(.84rem, var(--text-min)); }
 .notice-empty { margin: 0; padding: 18px 16px; color: var(--muted); font-size: .88rem; line-height: 1.5; }
 .notice-foot { margin: 0; padding: 8px 16px; color: var(--muted); font-size: max(.8rem, var(--text-min)); border-top: 1px solid var(--line); }
+button.notice-foot { width: 100%; min-height: 44px; border-width: 1px 0 0; border-style: solid; border-color: var(--line); border-radius: 0; color: var(--navy); text-align: left; }
+/* The notification settings sheet (NotificationSettings.jsx). */
+.notify-panel { width: min(100%, 520px); }
+.notify-part { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.notify-part h3 { margin: 0; color: var(--navy); font-size: 1rem; }
+.notify-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.notify-row input { flex: 1 1 180px; min-width: 0; }
+.notify-note, .notify-state { margin: 0; color: #4a5c70; font-size: max(.9rem, var(--text-min)); line-height: 1.5; white-space: pre-line; }
+.notify-state.good { color: var(--green, #1b7f4b); font-weight: 650; }
+.notify-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.notify-switch input { flex: none; width: 22px; height: 22px; }
 .mobile-bar .notice-panel { position: fixed; top: calc(var(--mobile-bar-h) + var(--safe-top)); right: 12px; left: 12px; width: auto; color: var(--ink); }
 
 /* ---- the manager's alerts and plan block --------------------------------------- */

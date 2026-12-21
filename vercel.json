@@ -3,7 +3,13 @@
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != \"production\" ]",
+  "crons": [{ "path": "/api/internal/deliveries", "schedule": "0 5 * * *" }],
   "functions": {
+    "api/deliveries-wake.js": {
+      "maxDuration": 30,
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "notification-wake" }]
+    },
     "api/**": {
       "maxDuration": 30,
       "includeFiles": "{node_modules/pdfkit/js/data/**,public/logo.png,public/logo-mark.png}"

@@ -32,7 +32,7 @@ const check = (label, ok, detail = '') => {
 
 // ui.jsx holds the shared error boundary and dialogs; left off this list, every
 // key only they use was reported as unused, and their JSX went unchecked.
-const FILES = ['App.jsx', 'ui.jsx', 'journey.jsx', 'Home.jsx', 'MovementModule.jsx', 'ActivityReview.jsx', 'PartnerPortal.jsx', 'ExternalPartners.jsx', 'MonthlyPlans.jsx', 'ExpensePanel.jsx', 'Organization.jsx', 'Boutique.jsx', 'Progress.jsx', 'Farming.jsx', 'Discussion.jsx', 'PlanTicker.jsx']
+const FILES = ['App.jsx', 'ui.jsx', 'journey.jsx', 'Home.jsx', 'MovementModule.jsx', 'ActivityReview.jsx', 'PartnerPortal.jsx', 'ExternalPartners.jsx', 'MonthlyPlans.jsx', 'ExpensePanel.jsx', 'Organization.jsx', 'Boutique.jsx', 'Progress.jsx', 'Farming.jsx', 'NotificationSettings.jsx', 'Discussion.jsx', 'PlanTicker.jsx']
   .map((name) => path.join(root, 'src', name));
 
 const sources = Object.fromEntries(FILES.map((file) => [path.basename(file), fs.readFileSync(file, 'utf8')]));
@@ -43,7 +43,7 @@ const sources = Object.fromEntries(FILES.map((file) => [path.basename(file), fs.
 // checks -- a key only the exports use would otherwise be reported as unused,
 // and a typo in one would be caught by nobody -- but NOT for the hard-coded
 // English check below, which is about JSX.
-const SERVER_FILES = ['routes/reports.js', 'lib/invitations.js', 'lib/projectArchive.js'].map((name) => path.join(root, 'server', name));
+const SERVER_FILES = ['routes/reports.js', 'lib/invitations.js', 'lib/projectArchive.js', 'lib/notificationSettings.js', 'lib/push.js', 'lib/emailChannel.js'].map((name) => path.join(root, 'server', name));
 const serverSources = Object.fromEntries(
   SERVER_FILES.map((file) => [path.basename(file), fs.readFileSync(file, 'utf8')])
 );
@@ -100,7 +100,12 @@ const FAMILIES = {
     'boutique_report_submitted', 'boutique_issue_raised', 'boutique_submission_decided', 'boutique_low_stock',
     'project_comment', 'partner_reply', 'farm_daily_report',
     'day_recorded', 'day_corrected', 'day_removed', 'work_assigned', 'approval_requested', 'approval_decided', 'budget_change_requested', 'budget_change_decided',
-    'week_requested', 'week_decided'],
+    'week_requested', 'week_decided',
+    'farm_issue_raised', 'farm_issue_urgent', 'farm_issue_resolved', 'farm_expense_submitted', 'farm_expense_decided', 'farm_budget_set',
+    'boutique_till_short', 'boutique_till_over', 'account_assignment_changed', 'account_password_reset', 'account_recovered'],
+  // Notifications outside the app (shared/notificationRules.js TOPICS).
+  'push.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
+  'notify.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
   // Weekly plans (server/db/weeklySchema.js WEEK_STATUSES).
   'week.status.': ['Pending', 'Approved', 'Refused'],
   // A project's discussion (src/Discussion.jsx): who wrote, and the filters.

@@ -34,6 +34,8 @@ import organizationRouter from './routes/organization.js';
 import boutiqueRouter from './routes/boutique.js';
 import farmingRouter from './routes/farming.js';
 import { farmRole } from './lib/farming.js';
+import { deliverAfterResponse, scheduledRun, startDeliveryTimer } from './lib/deliveries.js';
+import './lib/channels.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -124,6 +126,8 @@ app.use(helmet({
 }));
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
+// A request that tells somebody something sends it once it has answered.
+app.use(deliverAfterResponse);
 
 // Slows password guessing. In-memory and per-process: behind more than one
 // instance this needs a shared store.
@@ -177,7 +181,9 @@ function publicAccount(row) {
     status: row.status || 'active',
     accessLevel: row.access_level || 'internal',
     coversAllSectors: Boolean(row.covers_all_sectors),
-    mustChangePassword: Boolean(row.must_change_password)
+    mustChangePassword: Boolean(row.must_change_password),
+    // The language messages sent to them are written in; null until known.
+    language: row.language || null
   };
 }
 
@@ -255,7 +261,7 @@ app.get('/api/people', authMiddleware, asyncRoute(async (req, res) => {
 // leave the database, so a password is reset, never read back.
 app.use('/api/users', authMiddleware, userRouter);
 
-const ACCOUNT_COLUMNS = `id, username, name, role, sector, email, status, access_level, covers_all_sectors, must_change_password,
+const ACCOUNT_COLUMNS = `id, username, name, role, sector, email, status, access_level, covers_all_sectors, must_change_password, language,
   ${operationsSql('users')} AS operations`;
 
 app.post('/api/auth/login', addressLimiter, accountLimiter, asyncRoute(async (req, res) => {
@@ -322,6 +328,9 @@ app.post('/api/auth/password', authMiddleware, passwordChangeLimiter, asyncRoute
     'UPDATE users SET password_hash = $2, password_changed_at = $3, must_change_password = FALSE WHERE id = $1',
     [account.id, await hashPassword(newPassword), changedAt]
   );
+  // The phones go with the sessions. The one in hand registers itself again
+  // when the app opens with the new session (src/push.js).
+  await pool.query('DELETE FROM push_devices WHERE user_id = $1', [account.id]);
   const updated = { ...account, must_change_password: false };
   res.json({
     token: sessionToken(updated, Math.ceil(changedAt.getTime() / 1000)),
@@ -339,7 +348,7 @@ app.post('/api/auth/password', authMiddleware, passwordChangeLimiter, asyncRoute
 // alike, so the answer says nothing about which accounts exist.
 const INVITATION_GONE = { code: 'INVITATION_INVALID', message: 'This invitation link has expired or was already used. Ask the Director for a new one.' };
 const LIVE_INVITATION_SQL = `
-  SELECT ai.id, u.id AS user_id, u.name, u.username
+  SELECT ai.id, ai.emailed_at, u.id AS user_id, u.name, u.username
     FROM account_invitations ai JOIN users u ON u.id = ai.user_id
    WHERE ai.token_hash = $1 AND ai.used_at IS NULL AND ai.expires_at > NOW() AND u.status = 'active'`;
 
@@ -364,8 +373,14 @@ app.post('/api/auth/invitation/:token', addressLimiter, asyncRoute(async (req, r
     if (problem) { await client.query('ROLLBACK'); return res.status(400).json({ code: 'PASSWORD_WEAK', message: problem }); }
     const changedAt = new Date();
     await client.query(
-      'UPDATE users SET password_hash = $2, password_changed_at = $3, must_change_password = FALSE WHERE id = $1',
-      [invite.user_id, await hashPassword(password), changedAt]
+      // An invitation that was EMAILED and is opened has reached that inbox:
+      // the same proof a six-digit code gives, so the partner is emailed from
+      // now on without being asked for one. A link the Director passed on by
+      // hand proves nothing about the address, and changes nothing here.
+      `UPDATE users SET password_hash = $2, password_changed_at = $3, must_change_password = FALSE,
+              email_verified_at = CASE WHEN $4::boolean AND email IS NOT NULL AND email <> '' THEN COALESCE(email_verified_at, NOW()) ELSE email_verified_at END
+        WHERE id = $1`,
+      [invite.user_id, await hashPassword(password), changedAt, Boolean(invite.emailed_at)]
     );
     await client.query('UPDATE account_invitations SET used_at = NOW() WHERE id = $1', [invite.id]);
     const account = await client.query(`SELECT ${ACCOUNT_COLUMNS} FROM users WHERE id = $1`, [invite.user_id]);
@@ -987,8 +1002,8 @@ app.use('/api/monthly-plans/:id/weeks', authMiddleware, weeklyPlanRouter);
 app.use('/api/monthly-plans', authMiddleware, monthlyPlanRouter);
 
 // What the system has told this account: a plan handed to them, a report
-// returned with its reason, work waiting for a check. In-app only -- there is
-// no email or SMS behind it and the rows never claim otherwise. Each account
+// returned with its reason, work waiting for a check. This is the bell;
+// anything sent outside the app is queued beside them (lib/deliveries.js). Each account
 // reads and marks only its own.
 app.use('/api/notifications', authMiddleware, notificationRouter);
 
@@ -1009,6 +1024,9 @@ app.use('/api/boutique', authMiddleware, boutiqueRouter);
 // Internal only -- not on the partner allowlist; farmAccess refuses everybody
 // who neither works on the farm nor is senior management.
 app.use('/api/farming', authMiddleware, farmingRouter);
+
+// The scheduler's door to the delivery queue (CRON_SECRET, no account).
+app.get('/api/internal/deliveries', asyncRoute(scheduledRun));
 
 // An /api path nothing matched is answered in JSON, not by the SPA fallback
 // below. Handing back index.html would give the client an HTML page where it
@@ -1114,6 +1132,7 @@ const runDirectly = Boolean(process.argv[1]) && import.meta.url === pathToFileUR
 
 if (runDirectly) {
   await initDatabase();
+  startDeliveryTimer();
   app.listen(port, () => {
     console.log(`Server running on http://localhost:${port}`);
   });

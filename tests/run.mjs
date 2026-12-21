@@ -27,6 +27,7 @@ const SUITES = [
   ['pure logic', 'pure-logic.test.mjs', { needsApi: false }],
   ['farming logic', 'farming-logic.test.mjs', { needsApi: false }],
   ['translations', 'translations.test.mjs', { needsApi: false }],
+  ['push in the browser', 'push-browser.test.mjs', { needsApi: false }],
   ['account security', 'account-security.test.mjs', { needsApi: true }],
   ['approval workflow', 'approval-workflow.test.mjs', { needsApi: true }],
   ['workflow fixes', 'workflow-fixes.test.mjs', { needsApi: true }],
@@ -46,6 +47,9 @@ const SUITES = [
   ['partner projects', 'partner-projects.test.mjs', { needsApi: true }],
   ['project discussion', 'project-discussion.test.mjs', { needsApi: true }],
   ['notifications', 'notifications.test.mjs', { needsApi: true }],
+  ['deliveries', 'deliveries.test.mjs', { needsApi: true }],
+  ['email notifications', 'email-delivery.test.mjs', { needsApi: false }],
+  ['notification settings', 'notification-settings.test.mjs', { needsApi: true }],
   ['partner invitation', 'partner-invitation.test.mjs', { needsApi: true }],
   ['weekly plans', 'weekly-plans.test.mjs', { needsApi: true }]
 ];

@@ -1782,6 +1782,16 @@ router.post('/cash/sessions/:id/close', asyncRoute(async (req, res) => {
       [sessionId, req.user.id, figures.expectedCash, countedCash, variance, JSON.stringify(figures.expectedByMethod), JSON.stringify(countedByMethod), text(req.body?.note, 1000)]
     );
     await audit(client, { entityType: 'session', entityId: sessionId, action: 'Till closed', details: { expectedCash: figures.expectedCash, countedCash, variance, expectedByMethod: figures.expectedByMethod, countedByMethod }, actor: req.user });
+    // Money missing from a till, or too much in it, is told to the Boutique
+    // Manager and the Directors the moment it is counted. A till that agrees
+    // tells nobody.
+    if (toMinor(variance) !== 0) {
+      await notifyMany(client, (await lowStockRecipients(client)).filter((id) => Number(id) !== Number(req.user.id)), {
+        kind: toMinor(variance) < 0 ? 'boutique_till_short' : 'boutique_till_over',
+        params: { count: `${Math.abs(Number(variance)).toLocaleString('en-US', { maximumFractionDigits: 2 })} RWF` },
+        link: '#/boutique/reports', actor: req.user, eventKey: `boutique_till:${sessionId}:closed`
+      });
+    }
     return sessionWithFigures(client, sessionId);
   });
   send(res, session);
