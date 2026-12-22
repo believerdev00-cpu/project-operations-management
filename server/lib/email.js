@@ -13,6 +13,8 @@
 // The caller then shows the Director the link to pass on by hand, which is how
 // the app behaves when email is not set up at all.
 
+import { pool } from '../db/database.js';
+
 const RESEND_URL = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10000;
 // The tests point this at a fake Resend on this machine. Nothing else may: an
@@ -31,8 +33,38 @@ export function emailConfigured() {
 // `rate_limit_exceeded` ...): the notification queue decides from those whether
 // to try again. `idempotencyKey` makes Resend send one email however many times
 // the same request reaches it in 24 hours.
-export async function sendEmail({ to, subject, text, html, idempotencyKey = '', timeoutMs = TIMEOUT_MS }) {
+//
+// `record` ({ purpose: 'code' | 'invitation' | 'notice', userId, deliveryId })
+// writes the outcome to `email_sends` (see notificationSchema.js) -- refused
+// or accepted, and Resend's id -- so what became of it can be asked later.
+export async function sendEmail({ to, subject, text, html, idempotencyKey = '', timeoutMs = TIMEOUT_MS, record = null }) {
   if (!emailConfigured()) return { sent: false, status: 0, reason: 'not_configured' };
+  const result = await post({ to, subject, text, html, idempotencyKey, timeoutMs });
+  if (result.sent) {
+    // Accepted is not delivered: the id is what the status check and the log
+    // are read by. Never the address.
+    console.log(`An email was accepted by Resend: ${record?.purpose || 'email'} ${result.id || '(no id)'}`);
+  }
+  if (record) await recordSend(record, result);
+  return result;
+}
+
+// Never fails the send it describes: a code that went out is not taken back
+// because its record could not be written.
+async function recordSend({ purpose, userId = null, deliveryId = null }, result) {
+  try {
+    await pool.query(
+      `INSERT INTO email_sends (purpose, user_id, delivery_id, accepted, http_status, error, provider_id, last_event, last_event_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::varchar, CASE WHEN $8::varchar = '' THEN NULL ELSE NOW() END)`,
+      [purpose, userId, deliveryId, result.sent, result.status || 0, String(result.error || result.reason || '').slice(0, 80),
+        String(result.id || '').slice(0, 255), result.sent ? '' : 'refused']
+    );
+  } catch (error) {
+    console.error(`An email's record was not written: ${error.code || error.name}`);
+  }
+}
+
+async function post({ to, subject, text, html, idempotencyKey, timeoutMs }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -62,6 +94,77 @@ export async function sendEmail({ to, subject, text, html, idempotencyKey = '', 
     clearTimeout(timer);
   }
 }
+
+// ---- what became of it ----------------------------------------------------------
+// Resend's own answer to "what happened to email X", read with GET /emails/:id.
+// After a final event nothing more is learned about delivery; until then a row
+// is asked again (backing off), at most CHECKS_MAX times, for at most 3 days.
+export const FINAL_EVENTS = ['delivered', 'bounced', 'complained', 'failed', 'suppressed', 'canceled', 'opened', 'clicked', 'refused'];
+const UNDELIVERED = ['bounced', 'complained', 'failed', 'suppressed'];
+const CHECKS_MAX = 12;
+// A key made for sending only may not read: Resend answers 401/403. The row
+// then says so once instead of being asked forever.
+export const UNREADABLE = 'status_unavailable';
+
+export async function emailStatus(providerId, timeoutMs = TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${resendUrl()}/${encodeURIComponent(providerId)}`, {
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: controller.signal
+    });
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 403) return { event: UNREADABLE };
+    if (!response.ok) return { event: null, error: `http_${response.status}` };
+    return { event: typeof body?.last_event === 'string' && body.last_event ? body.last_event.slice(0, 40) : null };
+  } catch (error) {
+    return { event: null, error: error.name === 'AbortError' ? 'timeout' : 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Asks Resend about the emails whose fate is not known yet, a few at a time,
+// and copies a final answer onto the notice's delivery row: `delivered`, or
+// `failed` with the event as its reason -- so a bounced notice no longer reads
+// "sent" for ever. Called at the end of every delivery run.
+export async function refreshEmailStatuses({ limit = 10 } = {}) {
+  if (!emailConfigured()) return 0;
+  const due = await pool.query(
+    `SELECT id, provider_id, delivery_id FROM email_sends
+      WHERE accepted AND provider_id <> '' AND NOT (last_event = ANY($1::text[])) AND last_event <> $2
+        AND checks < $3 AND created_at > NOW() - INTERVAL '3 days' AND created_at < NOW() - INTERVAL '20 seconds'
+        AND (checked_at IS NULL OR checked_at < NOW() - make_interval(secs => 30 * (checks + 1)))
+      ORDER BY created_at LIMIT $4`,
+    [FINAL_EVENTS, UNREADABLE, CHECKS_MAX, limit]
+  );
+  let learned = 0;
+  for (const row of due.rows) {
+    const { event } = await emailStatus(row.provider_id, 5000);
+    await pool.query(
+      `UPDATE email_sends SET checks = checks + 1, checked_at = NOW(),
+              last_event_at = CASE WHEN $2::varchar IS NOT NULL AND $2::varchar <> last_event THEN NOW() ELSE last_event_at END,
+              last_event = COALESCE($2::varchar, last_event)
+        WHERE id = $1`,
+      [row.id, event]
+    );
+    if (!event) continue;
+    learned += 1;
+    if (row.delivery_id && (event === 'delivered' || UNDELIVERED.includes(event))) {
+      await pool.query(
+        `UPDATE notification_deliveries
+            SET status = $2::varchar, last_error = CASE WHEN $2::varchar = 'failed' THEN $3::varchar ELSE last_error END, updated_at = NOW()
+          WHERE id = $1 AND status = 'sent'`,
+        [row.delivery_id, event === 'delivered' ? 'delivered' : 'failed', event]
+      );
+    }
+  }
+  return learned;
+}
+
+// What the screens are told about one email: what Resend last said about it,
+// `refused` when Resend would not take it, `accepted` while nothing more is known.
+export const emailState = (row) => (!row.accepted ? 'refused' : row.last_event || 'accepted');
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ESCAPES[ch]);

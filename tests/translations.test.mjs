@@ -106,6 +106,9 @@ const FAMILIES = {
   // Notifications outside the app (shared/notificationRules.js TOPICS).
   'push.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
   'notify.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
+  // What became of an email (server/lib/email.js emailState, Resend's last_event).
+  'notify.emailState.': ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'delivery_delayed', 'bounced', 'complained', 'failed', 'suppressed', 'canceled', 'refused', 'status_unavailable'],
+  'notify.emailPurpose.': ['code', 'invitation', 'notice'],
   // Weekly plans (server/db/weeklySchema.js WEEK_STATUSES).
   'week.status.': ['Pending', 'Approved', 'Refused'],
   // A project's discussion (src/Discussion.jsx): who wrote, and the filters.

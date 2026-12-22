@@ -1172,6 +1172,9 @@ button.notice-foot { width: 100%; min-height: 44px; border-width: 1px 0 0; borde
 .notify-row input { flex: 1 1 180px; min-width: 0; }
 .notify-note, .notify-state { margin: 0; color: #4a5c70; font-size: max(.9rem, var(--text-min)); line-height: 1.5; white-space: pre-line; }
 .notify-state.good { color: var(--green, #1b7f4b); font-weight: 650; }
+.notify-state.bad { color: #b3261e; font-weight: 650; }
+.notify-log { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.notify-log li { border-top: 1px solid #e3e8ee; padding-top: .5rem; }
 .notify-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .notify-switch input { flex: none; width: 22px; height: 22px; }
 .mobile-bar .notice-panel { position: fixed; top: calc(var(--mobile-bar-h) + var(--safe-top)); right: 12px; left: 12px; width: auto; color: var(--ink); }

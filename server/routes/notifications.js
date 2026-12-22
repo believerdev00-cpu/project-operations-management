@@ -9,7 +9,8 @@
 
 import express from 'express';
 import { pool } from '../db/database.js';
-import { asyncRoute, parseId } from '../lib/http.js';
+import { asyncRoute, isAdmin, parseId } from '../lib/http.js';
+import { emailState, refreshEmailStatuses } from '../lib/email.js';
 import { mapNotification } from '../lib/notifications.js';
 import rateLimit from 'express-rate-limit';
 import { sweepSoon } from '../lib/deliveries.js';
@@ -69,6 +70,27 @@ router.get('/settings', asyncRoute(async (req, res) => {
   res.json(await settingsFor(req.user.id));
 }));
 
+// The Director's view of what became of the emails the app sent: whom it was
+// for, why it was sent, and what Resend last said -- accepted, delivered,
+// bounced, refused ... No address and no content. Opening it asks Resend about
+// the newest ones still unknown, so it is never older than the press. Partners
+// reach /api/notifications, so the role is checked here.
+router.get('/emails', asyncRoute(async (req, res) => {
+  if (!isAdmin(req.user)) return res.status(403).json({ message: 'Only the Director can see the emails the system sent.' });
+  await refreshEmailStatuses({ limit: 5 }).catch(() => 0);
+  const found = await pool.query(
+    `SELECT e.id, e.purpose, e.accepted, e.error, e.last_event, e.last_event_at, e.created_at, u.name
+       FROM email_sends e LEFT JOIN users u ON u.id = e.user_id
+      ORDER BY e.created_at DESC, e.id DESC LIMIT 30`
+  );
+  res.json({
+    emails: found.rows.map((row) => ({
+      id: Number(row.id), purpose: row.purpose, person: row.name || '', state: emailState(row),
+      error: row.accepted ? '' : row.error, at: row.created_at, changedAt: row.last_event_at
+    }))
+  });
+}));
+
 router.put('/settings', asyncRoute(async (req, res) => {
   const { language } = req.body || {};
   if (language !== undefined) {
@@ -109,7 +131,7 @@ router.put('/contact/:channel', asyncRoute(async (req, res) => {
     if (!code) return res.status(429).json({ message: 'Too many codes were asked for. Try again in an hour.' });
   }
   await pool.query(`UPDATE users SET ${column} = $2, ${verified} = NULL WHERE id = $1`, [req.user.id, address]);
-  const sent = code ? await sendCode({ channel, address, code, language: current.language }) : false;
+  const sent = code ? await sendCode({ channel, address, code, language: current.language, userId: req.user.id }) : false;
   res.json({ sent, settings: await settingsFor(req.user.id) });
 }));
 

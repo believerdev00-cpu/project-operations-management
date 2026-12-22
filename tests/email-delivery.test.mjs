@@ -9,7 +9,9 @@
 //      that died after Resend took it all carry the same Idempotency-Key;
 //   4. failures: busy and down are tried again, a refusal is not, and the log
 //      keeps no address;
-//   5. changed since it was queued: unproven or switched off is not sent.
+//   5. changed since it was queued: unproven or switched off is not sent;
+//   6. what became of it: every email is recorded with Resend's id, and what
+//      Resend later says (delivered, bounced) reaches the record and the queue.
 //
 // The email settings live in this process only. The API process the other
 // suites use has none, so no other suite can send an email.
@@ -20,7 +22,8 @@ import { pool } from '../server/db/database.js';
 import { notify } from '../server/lib/notifications.js';
 import { deliverDue, registerChannel, unregisterChannel } from '../server/lib/deliveries.js';
 import { emailChannel, noticeEmail } from '../server/lib/emailChannel.js';
-import { resendUrl } from '../server/lib/email.js';
+import { refreshEmailStatuses, resendUrl } from '../server/lib/email.js';
+import { sendCode } from '../server/lib/notificationSettings.js';
 
 let passed = 0;
 let failed = 0;
@@ -36,10 +39,21 @@ const section = (title) => console.log(`\n=== ${title} ===`);
 const requests = [];
 const delivered = new Map();
 let answer = () => ({ status: 200 });
+// GET /emails/:id -- "what became of it". Kept apart from `requests`, which
+// counts emails sent. `fate` maps an id to Resend's last_event.
+const lookups = [];
+const fate = new Map();
+let lookupStatus = 200;
 const resend = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (chunk) => { raw += chunk; });
   req.on('end', async () => {
+    if (req.method === 'GET') {
+      const id = decodeURIComponent(req.url.split('/').pop());
+      lookups.push({ id, auth: req.headers.authorization });
+      res.writeHead(lookupStatus, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(lookupStatus === 200 ? { id, last_event: fate.get(id) || 'sent' } : { name: 'restricted_api_key' }));
+    }
     const body = JSON.parse(raw || '{}');
     const key = req.headers['idempotency-key'] || '';
     requests.push({ key, auth: req.headers.authorization, body });
@@ -200,10 +214,64 @@ try {
   count = requests.length;
   await deliverDue();
   check('email switched off: not sent', (await rows(id))[0].status === 'skipped' && (await rows(id))[0].last_error === 'switched_off' && requests.length === count);
+
+  section('6. what became of it');
+  await pool.query('UPDATE users SET email_verified_at = NOW() WHERE id = $1', [reader]);
+  await pool.query('UPDATE notification_settings SET email = TRUE WHERE user_id = $1', [reader]);
+  const sends = async (where, values) => (await pool.query(`SELECT * FROM email_sends WHERE ${where} ORDER BY id`, values)).rows;
+  const age = (deliveryId) => pool.query("UPDATE email_sends SET created_at = NOW() - INTERVAL '1 minute' WHERE delivery_id = $1", [deliveryId]);
+  id = await event(reader);
+  await deliverDue();
+  row = (await rows(id))[0];
+  let record = (await sends('delivery_id = $1', [row.id]))[0];
+  check('an accepted email is recorded with Resend’s id, whose it was and why', record?.accepted === true && record.provider_id === row.provider_id
+    && record.user_id === reader && record.purpose === 'notice', record);
+  check('  and the record keeps no address', !JSON.stringify(record).includes(ADDRESS));
+  await age(row.id);
+  fate.set(row.provider_id, 'delivered');
+  await refreshEmailStatuses();
+  record = (await sends('delivery_id = $1', [row.id]))[0];
+  check('Resend says delivered: the record and the queue say so', record.last_event === 'delivered' && (await rows(id))[0].status === 'delivered'
+    && lookups.at(-1).auth === 'Bearer re_zz_fake_key', { record, queue: (await rows(id))[0] });
+  const asked = lookups.length;
+  await pool.query("UPDATE email_sends SET checked_at = NOW() - INTERVAL '1 hour' WHERE delivery_id = $1", [row.id]);
+  await refreshEmailStatuses();
+  check('  and a delivered email is not asked about again', lookups.length === asked);
+  id = await event(reader);
+  await deliverDue();
+  row = (await rows(id))[0];
+  await age(row.id);
+  fate.set(row.provider_id, 'bounced');
+  await refreshEmailStatuses();
+  row = (await rows(id))[0];
+  check('Resend says bounced: no longer "sent" but failed, with the reason', row.status === 'failed' && row.last_error === 'bounced', row);
+  id = await event(reader);
+  await deliverDue();
+  row = (await rows(id))[0];
+  await age(row.id);
+  await refreshEmailStatuses();
+  record = (await sends('delivery_id = $1', [row.id]))[0];
+  check('only "sent" so far: asked again later, the queue untouched', record.last_event === 'sent' && record.checks === 1 && (await rows(id))[0].status === 'sent', record);
+  lookupStatus = 401;
+  await pool.query("UPDATE email_sends SET checked_at = NOW() - INTERVAL '1 hour' WHERE delivery_id = $1", [row.id]);
+  await refreshEmailStatuses();
+  lookupStatus = 200;
+  record = (await sends('delivery_id = $1', [row.id]))[0];
+  check('a key that may not read the status: said once, not asked for ever', record.last_event === 'status_unavailable', record);
+  answer = () => ({ status: 422, name: 'validation_error' });
+  id = await event(reader);
+  await deliverDue();
+  answer = () => ({ status: 200 });
+  record = (await sends('delivery_id = $1', [(await rows(id))[0].id]))[0];
+  check('a refused email is recorded as refused, with Resend’s reason', record?.accepted === false && record.last_event === 'refused' && record.error === 'validation_error', record);
+  const codeSent = await sendCode({ channel: 'email', address: ADDRESS, code: '123456', language: 'en', userId: reader });
+  record = (await sends("user_id = $1 AND purpose = 'code'", [reader])).at(-1);
+  check('a confirmation code is recorded as well', codeSent === true && record?.accepted === true && record.provider_id !== '', record);
 } finally {
   unregisterChannel('email');
   setEnv(SAVED);
   resend.close();
+  await pool.query('DELETE FROM email_sends WHERE user_id = ANY($1::int[])', [users]).catch((error) => console.error('  cleanup:', error.message));
   await pool.query('DELETE FROM notifications WHERE user_id = ANY($1::int[])', [users]).catch((error) => console.error('  cleanup:', error.message));
   await pool.query('DELETE FROM users WHERE id = ANY($1::int[])', [users]).catch((error) => console.error('  cleanup:', error.message));
   await pool.end();

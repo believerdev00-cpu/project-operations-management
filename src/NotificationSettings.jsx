@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fill, useI18n } from './i18n.js';
+import { formatDateTime } from './format.js';
 import { trapFocus, useBusy, useScrollLock } from './ui.jsx';
 import { DEVICE_DAYS, TOPICS } from '../shared/notificationRules.js';
 import { deviceState, testThisDevice, turnOff, turnOn } from './push.js';
@@ -23,7 +24,13 @@ function Switch({ label, checked, disabled, onChange }) {
   </label>;
 }
 
-function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t }) {
+// Resend's last word on an email, as the screens may say it. Anything it may
+// add later reads as "accepted": taken, nothing more known.
+const EMAIL_STATES = ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'delivery_delayed', 'bounced',
+  'complained', 'failed', 'suppressed', 'canceled', 'refused', 'status_unavailable'];
+const emailStateLabel = (state, t) => t(`notify.emailState.${EMAIL_STATES.includes(state) ? state : 'accepted'}`);
+
+function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t, language }) {
   const email = channel === 'email';
   const [address, setAddress] = useState(value.address);
   const [code, setCode] = useState('');
@@ -36,6 +43,9 @@ function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t }
       const result = await fetchJson(`/api/notifications/contact/${channel}`, json('PUT', { address }));
       onSettings(result.settings);
       setAsked(result.sent);
+      // The server keeps a code it could not send; saying nothing here is what
+      // left the Director waiting for an email that was never going to come.
+      if (value.ready && !result.sent) throw new Error(t('notify.codeNotSent'));
       return result.sent ? t('notify.codeSent') : '';
     });
   };
@@ -64,7 +74,7 @@ function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t }
       <button className="secondary-btn" type="submit" disabled={busy || !address.trim() || (value.confirmed && address === value.address)}>
         {value.ready ? t('notify.sendCode') : t('notify.saveAddress')}</button>
     </form>
-    {asked && <form className="notify-row" onSubmit={confirm}>
+    {(asked || value.codePending) && <form className="notify-row" onSubmit={confirm}>
       <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required
         aria-label={t('notify.code')} placeholder="000000" value={code} onChange={(event) => setCode(event.target.value)} />
       <button className="primary-btn" type="submit" disabled={busy}>{t('notify.confirm')}</button>
@@ -73,6 +83,9 @@ function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t }
       {value.confirmed ? t('notify.confirmed') : t('notify.notConfirmed')}
       {!locked && <button className="text-btn" type="button" disabled={busy} onClick={remove}>{t('notify.remove')}</button>}
     </p>}
+    {email && !value.confirmed && value.lastCode && <p className="notify-note">
+      {fill(t('notify.lastCode'), { when: formatDateTime(value.lastCode.at, language), state: emailStateLabel(value.lastCode.state, t) })}</p>}
+    {email && !value.confirmed && (asked || value.codePending) && <p className="notify-note">{t('notify.codeHelp')}</p>}
     {!value.ready && <p className="notify-note">{email ? t('notify.emailNotReady') : t('notify.whatsappNotReady')}</p>}
     {value.ready && value.confirmed && !value.sends && <p className="notify-note">{t('notify.notSendingYet')}</p>}
     {value.sends && value.confirmed && <Switch checked={value.on} disabled={busy}
@@ -81,8 +94,30 @@ function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t }
   </section>;
 }
 
+// The Director's list of what became of each email the system sent. Loaded on
+// a press: it asks the mail service, which takes a moment.
+function EmailLog({ fetchJson, act, busy, t, language }) {
+  const [emails, setEmails] = useState(null);
+  const load = () => act(async () => { setEmails((await fetchJson('/api/notifications/emails')).emails); });
+  return <section className="notify-part">
+    <h3>{t('notify.emailLog')}</h3>
+    <p className="notify-note">{t('notify.emailLogNote')}</p>
+    <button className="secondary-btn" type="button" disabled={busy} onClick={load}>{emails ? t('notify.emailLogRefresh') : t('notify.emailLogShow')}</button>
+    {emails && !emails.length && <p className="notify-note">{t('notify.emailLogEmpty')}</p>}
+    {emails && emails.length > 0 && <ul className="notify-log">
+      {emails.map((email) => <li key={email.id}>
+        <strong>{t(`notify.emailPurpose.${email.purpose}`)}</strong>{email.person ? ` · ${email.person}` : ''}
+        <span className="notify-note"> · {formatDateTime(email.at, language)}</span>
+        <div className={['delivered', 'opened', 'clicked'].includes(email.state) ? 'notify-state good'
+          : ['bounced', 'complained', 'failed', 'suppressed', 'refused'].includes(email.state) ? 'notify-state bad' : 'notify-state'}>
+          {emailStateLabel(email.state, t)}{email.error ? ` (${email.error})` : ''}</div>
+      </li>)}
+    </ul>}
+  </section>;
+}
+
 export default function NotificationSettings({ user, fetchJson, onClose }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const panel = useRef(null);
   const [settings, setSettings] = useState(null);
   const [device, setDevice] = useState('');
@@ -173,7 +208,8 @@ export default function NotificationSettings({ user, fetchJson, onClose }) {
             <button className="text-btn" type="button" disabled={busy} onClick={silenceAll}>{t('notify.turnOffAll')}</button></p>}
         </section>
         {['email', 'whatsapp'].map((channel) => <Contact key={channel} channel={channel} value={settings[channel]}
-          locked={channel === 'email' && settings.addressLocked} busy={busy} act={act} fetchJson={fetchJson} onSettings={setSettings} t={t} />)}
+          locked={channel === 'email' && settings.addressLocked} busy={busy} act={act} fetchJson={fetchJson} onSettings={setSettings} t={t} language={language} />)}
+        {user.role === 'super-admin' && settings.email.ready && <EmailLog fetchJson={fetchJson} act={act} busy={busy} t={t} language={language} />}
         <section className="notify-part">
           <h3>{t('notify.topics')}</h3>
           {TOPICS.map((topic) => <Switch key={topic} label={t(`notify.topic.${topic}`)} checked={settings.topics[topic]} disabled={busy}

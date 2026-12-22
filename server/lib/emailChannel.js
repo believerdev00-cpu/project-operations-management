@@ -80,7 +80,8 @@ export const emailChannel = {
     if (!person) return { ok: false, skip: true, reason: 'no_address' };
     const message = noticeEmail({ language: person.language, kind: notification.kind, link: notification.link });
     const result = await sendEmail({
-      to: person.email, ...message, idempotencyKey: `pms-delivery-${delivery.id}`, timeoutMs: SEND_LIMIT_MS
+      to: person.email, ...message, idempotencyKey: `pms-delivery-${delivery.id}`, timeoutMs: SEND_LIMIT_MS,
+      record: { purpose: 'notice', userId: user.id, deliveryId: delivery.id }
     });
     if (result.sent) return { ok: true, providerId: result.id };
     if (!result.status) return { ok: false, reason: result.reason };

@@ -35,6 +35,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { waitUntil } from '@vercel/functions';
 import { pool } from '../db/database.js';
 import { operationsSql, withinScope } from './http.js';
+import { refreshEmailStatuses } from './email.js';
 import { FARM_OPERATION, RETAIL_OPERATION } from '../../shared/businessOperations.js';
 
 // Waits after the 1st, 2nd ... attempt. The sixth failure is the last.
@@ -260,6 +261,9 @@ export async function deliverDue() {
     [names]
   );
   if (next.rows[0].seconds !== null) await bookWake(next.rows[0].seconds);
+  // What became of the emails Resend took: a run is the one moment this host
+  // is awake with time to ask. Failing to ask is never a failed run.
+  if (Date.now() < stopAt) await refreshEmailStatuses().catch((error) => console.error(`Email status check failed: ${error.code || error.name}`));
   return counts;
 }
 

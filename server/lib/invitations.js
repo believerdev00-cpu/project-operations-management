@@ -55,7 +55,7 @@ export async function sendInvitation(db, req, partner, language) {
 <p><a href="${escapeHtml(link)}" style="display:inline-block;background:#1565c0;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${escapeHtml(translate(lang, 'email.invite.button'))}</a></p>
 <p>${escapeHtml(text.split(link)[1] || '').replace(/\n/g, '<br>')}</p>
 </div>`;
-  const result = await sendEmail({ to: partner.email, subject, text, html });
+  const result = await sendEmail({ to: partner.email, subject, text, html, record: { purpose: 'invitation', userId: partner.id } });
   if (result.sent) await db.query('UPDATE account_invitations SET emailed_at = NOW() WHERE token_hash = $1', [invitationHash(token)]);
   return { emailed: result.sent, email: partner.email, expiresAt, link: result.sent ? null : link };
 }

@@ -89,6 +89,35 @@ const statements = [
      PRIMARY KEY (user_id, channel)
    )`,
 
+  // ---- what became of each email -------------------------------------------------
+  // Resend answering 200 means it TOOK the email, not that the inbox did. On
+  // 22 Dec 2026 the Director's confirmation code was accepted and never arrived,
+  // and nothing in the app could say where it went: the id Resend answered was
+  // thrown away. One row per email the app asked Resend to send -- a code, an
+  // invitation, a notice -- with that id and the last thing Resend reported
+  // about it (`last_event`: sent, delivered, bounced, complained, suppressed,
+  // failed, delivery_delayed ...), asked again by `refreshEmailStatuses`
+  // (email.js) until it is final. No address and no text: `user_id` says whose
+  // it was, the address is on the account, the content was a code or a topic.
+  `CREATE TABLE IF NOT EXISTS email_sends (
+     id BIGSERIAL PRIMARY KEY,
+     purpose VARCHAR(20) NOT NULL CHECK (purpose IN ('code', 'invitation', 'notice')),
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     delivery_id BIGINT REFERENCES notification_deliveries(id) ON DELETE SET NULL,
+     accepted BOOLEAN NOT NULL,
+     http_status INTEGER NOT NULL DEFAULT 0,
+     -- Resend's error name or our reason (timeout, unreachable): never its message.
+     error VARCHAR(80) NOT NULL DEFAULT '',
+     provider_id VARCHAR(255) NOT NULL DEFAULT '',
+     last_event VARCHAR(40) NOT NULL DEFAULT '',
+     last_event_at TIMESTAMPTZ,
+     checks INTEGER NOT NULL DEFAULT 0,
+     checked_at TIMESTAMPTZ,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   )`,
+  'CREATE INDEX IF NOT EXISTS email_sends_recent_idx ON email_sends(created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS email_sends_user_idx ON email_sends(user_id, purpose, created_at DESC)',
+
   // ---- web push --------------------------------------------------------------
   // One row per browser that said yes. An endpoint is one browser, so it belongs
   // to one person at a time: whoever signed in on it last.

@@ -3,7 +3,7 @@
 
 import crypto from 'node:crypto';
 import { jwtSecret } from './auth.js';
-import { emailConfigured, escapeHtml, sendEmail } from './email.js';
+import { emailConfigured, emailState, escapeHtml, sendEmail } from './email.js';
 import { channelSends } from './deliveries.js';
 import { CHANNEL_DEFAULTS, DEVICE_DAYS, TOPICS, channelOn, topicOn } from '../../shared/notificationRules.js';
 import { fill, knownLanguage, translate } from '../../shared/strings.js';
@@ -37,9 +37,15 @@ export async function readSettings(db, userId, { pushKey = '' } = {}) {
     `SELECT u.role, u.language, u.email AS address_email, u.email_verified_at, u.phone, u.phone_verified_at,
             s.push, s.email, s.whatsapp, COALESCE(s.topics, '{}'::jsonb) AS topics,
             (SELECT COUNT(*)::int FROM push_devices d
-              WHERE d.user_id = u.id AND d.updated_at > NOW() - make_interval(days => $2)) AS devices
+              WHERE d.user_id = u.id AND d.updated_at > NOW() - make_interval(days => $2)) AS devices,
+            -- A code still waiting for the address now on the account: the box
+            -- to type it in stays on screen when the sheet is opened again.
+            EXISTS (SELECT 1 FROM contact_confirmations c WHERE c.user_id = u.id AND c.channel = 'email'
+                     AND c.address = u.email AND c.expires_at > NOW() AND c.attempts < $3) AS email_code_pending,
+            (SELECT row_to_json(e) FROM (SELECT accepted, last_event, created_at FROM email_sends
+               WHERE user_id = u.id AND purpose = 'code' ORDER BY created_at DESC LIMIT 1) e) AS last_code
        FROM users u LEFT JOIN notification_settings s ON s.user_id = u.id WHERE u.id = $1`,
-    [userId, DEVICE_DAYS]
+    [userId, DEVICE_DAYS, CODE_ATTEMPTS]
   );
   const row = found.rows[0];
   if (!row) return null;
@@ -49,7 +55,11 @@ export async function readSettings(db, userId, { pushKey = '' } = {}) {
     // `ready`: an address can be confirmed (a code can be sent). `sends`:
     // notifications go out by it. Email can be ready before it sends -- the
     // Resend settings serve the codes and partner invitations first.
-    email: { on: channelOn(row, 'email'), ready: contactReady('email'), sends: channelSends('email'), address: row.address_email || '', confirmed: Boolean(row.email_verified_at) },
+    email: { on: channelOn(row, 'email'), ready: contactReady('email'), sends: channelSends('email'), address: row.address_email || '', confirmed: Boolean(row.email_verified_at),
+      // Whether a code can still be typed, and what Resend last said about the
+      // newest one -- so "it never came" can be told apart from "it bounced".
+      codePending: !row.email_verified_at && row.email_code_pending,
+      lastCode: row.last_code ? { state: emailState(row.last_code), at: row.last_code.created_at } : null },
     whatsapp: { on: channelOn(row, 'whatsapp'), ready: contactReady('whatsapp'), sends: channelSends('whatsapp'), address: row.phone || '', confirmed: Boolean(row.phone_verified_at) },
     // A partner's address is the one the Director invited them at.
     addressLocked: row.role === 'partner',
@@ -106,14 +116,15 @@ export async function createCode(db, userId, channel, address) {
   return saved.rowCount ? code : null;
 }
 
-export async function sendCode({ channel, address, code, language }) {
+export async function sendCode({ channel, address, code, language, userId = null }) {
   if (channel !== 'email') return false;
   const lang = knownLanguage(language);
   const values = { code, minutes: CODE_MINUTES };
   const text = fill(translate(lang, 'email.code.body'), values);
   const result = await sendEmail({
     to: address, subject: translate(lang, 'email.code.subject'), text,
-    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1d2b3a">${escapeHtml(text).replace(/\n/g, '<br>')}</div>`
+    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1d2b3a">${escapeHtml(text).replace(/\n/g, '<br>')}</div>`,
+    record: { purpose: 'code', userId }
   });
   return result.sent;
 }
