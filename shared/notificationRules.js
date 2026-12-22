@@ -15,7 +15,7 @@ const KINDS = {
     'boutique_approval_requested', 'boutique_approval_decided', 'farm_expense_submitted', 'farm_expense_decided', 'farm_budget_set'],
   work: ['plan_assigned', 'plan_changed', 'change_requested', 'work_submitted', 'work_to_check', 'work_approved', 'work_returned',
     'work_assigned', 'work_handed_over', 'team_added', 'day_removed'],
-  reports: ['report_submitted', 'report_accepted', 'report_returned', 'boutique_report_submitted', 'boutique_submission_decided', 'farm_daily_report'],
+  reports: ['daily_summary', 'report_submitted', 'report_accepted', 'report_returned', 'boutique_report_submitted', 'boutique_submission_decided', 'farm_daily_report'],
   problems: ['farm_issue_raised', 'farm_issue_urgent', 'farm_issue_resolved', 'boutique_issue_raised', 'boutique_low_stock',
     'boutique_till_short', 'boutique_till_over'],
   messages: ['partner_comment', 'project_comment', 'partner_reply', 'partner_shared'],
@@ -30,7 +30,9 @@ export const topicOf = (kind) => TOPIC_OF.get(kind) || null;
 
 // WhatsApp costs money per message and is the most intrusive: only what waits
 // on somebody, the answer to a money request, and an urgent farm problem.
-const WHATSAPP_KINDS = new Set(['farm_issue_urgent', 'week_requested', 'week_decided', 'budget_change_requested', 'budget_change_decided',
+// The evening summary (daily_summary) is the one routine message on it: the
+// Director asked for the day's progress on WhatsApp, once a day.
+const WHATSAPP_KINDS = new Set(['daily_summary', 'farm_issue_urgent', 'week_requested', 'week_decided', 'budget_change_requested', 'budget_change_decided',
   'approval_requested', 'boutique_approval_requested', 'farm_expense_submitted']);
 
 // A browser is sent notifications for this many days after its owner last used
@@ -59,6 +61,9 @@ export function topicOn(settings, topic, role) {
 export function wantsDelivery({ settings, role, channel, kind }) {
   const topic = topicOf(kind);
   if (!topic || !channelOn(settings, channel) || !topicOn(settings, topic, role)) return false;
+  // The evening summary is for WhatsApp and the bell: a daily email or push on
+  // top of it would be the same news three times.
+  if (kind === 'daily_summary') return channel === 'whatsapp';
   if (channel === 'whatsapp') return WHATSAPP_KINDS.has(kind);
   if (channel === 'email') return topic !== 'daily';
   return true;

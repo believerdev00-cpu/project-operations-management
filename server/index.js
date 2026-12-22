@@ -36,6 +36,8 @@ import farmingRouter from './routes/farming.js';
 import { farmRole } from './lib/farming.js';
 import { deliverAfterResponse, scheduledRun, startDeliveryTimer } from './lib/deliveries.js';
 import './lib/channels.js';
+import { handleWebhook, verifyWebhook } from './lib/whatsapp.js';
+import { scheduledSummary, startSummaryTimer } from './lib/dailySummary.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -125,6 +127,13 @@ app.use(helmet({
   }
 }));
 app.use(cors({ origin: allowedOrigins, credentials: true }));
+// Meta's WhatsApp delivery reports. Outside every session (Meta has none) and
+// before the JSON parser: the signature is over the exact bytes sent, so the
+// body must reach the handler raw. The signature is the lock; the limiter only
+// keeps a flood of forged calls from costing anything.
+const webhookLimiter = rateLimit({ windowMs: 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false });
+app.get('/api/webhooks/whatsapp', webhookLimiter, verifyWebhook);
+app.post('/api/webhooks/whatsapp', webhookLimiter, express.raw({ type: '*/*', limit: '1mb' }), asyncRoute(handleWebhook));
 app.use(express.json({ limit: '1mb' }));
 // A request that tells somebody something sends it once it has answered.
 app.use(deliverAfterResponse);
@@ -1027,6 +1036,8 @@ app.use('/api/farming', authMiddleware, farmingRouter);
 
 // The scheduler's door to the delivery queue (CRON_SECRET, no account).
 app.get('/api/internal/deliveries', asyncRoute(scheduledRun));
+// The evening summary (server/lib/dailySummary.js), for the scheduler only.
+app.get('/api/internal/daily-summary', asyncRoute(scheduledSummary));
 
 // An /api path nothing matched is answered in JSON, not by the SPA fallback
 // below. Handing back index.html would give the client an HTML page where it
@@ -1133,6 +1144,7 @@ const runDirectly = Boolean(process.argv[1]) && import.meta.url === pathToFileUR
 if (runDirectly) {
   await initDatabase();
   startDeliveryTimer();
+  startSummaryTimer();
   app.listen(port, () => {
     console.log(`Server running on http://localhost:${port}`);
   });

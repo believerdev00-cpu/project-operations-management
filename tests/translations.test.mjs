@@ -32,7 +32,7 @@ const check = (label, ok, detail = '') => {
 
 // ui.jsx holds the shared error boundary and dialogs; left off this list, every
 // key only they use was reported as unused, and their JSX went unchecked.
-const FILES = ['App.jsx', 'ui.jsx', 'journey.jsx', 'Home.jsx', 'MovementModule.jsx', 'ActivityReview.jsx', 'PartnerPortal.jsx', 'ExternalPartners.jsx', 'MonthlyPlans.jsx', 'ExpensePanel.jsx', 'Organization.jsx', 'Boutique.jsx', 'Progress.jsx', 'Farming.jsx', 'NotificationSettings.jsx', 'Discussion.jsx', 'PlanTicker.jsx']
+const FILES = ['App.jsx', 'ui.jsx', 'journey.jsx', 'Home.jsx', 'MovementModule.jsx', 'ActivityReview.jsx', 'PartnerPortal.jsx', 'ExternalPartners.jsx', 'MonthlyPlans.jsx', 'ExpensePanel.jsx', 'Organization.jsx', 'Boutique.jsx', 'Progress.jsx', 'Farming.jsx', 'NotificationSettings.jsx', 'Discussion.jsx', 'PlanTicker.jsx', 'WhatsAppShare.jsx', 'whatsappShare.js']
   .map((name) => path.join(root, 'src', name));
 
 const sources = Object.fromEntries(FILES.map((file) => [path.basename(file), fs.readFileSync(file, 'utf8')]));
@@ -94,7 +94,7 @@ const FAMILIES = {
   'monthend.status.': ['Submitted', 'Accepted', 'Returned'],
   // Every event the server can write a notification for (NOTIFICATION_KINDS in
   // server/db/monthlySchema.js) needs a sentence in every language.
-  'notice.kind.': ['plan_assigned', 'plan_changed', 'change_requested', 'report_submitted', 'report_accepted',
+  'notice.kind.': ['daily_summary', 'plan_assigned', 'plan_changed', 'change_requested', 'report_submitted', 'report_accepted',
     'report_returned', 'work_submitted', 'work_to_check', 'work_approved', 'work_returned', 'partner_comment',
     'team_added', 'partner_shared', 'work_handed_over', 'boutique_approval_requested', 'boutique_approval_decided',
     'boutique_report_submitted', 'boutique_issue_raised', 'boutique_submission_decided', 'boutique_low_stock',
@@ -107,7 +107,7 @@ const FAMILIES = {
   'push.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
   'notify.topic.': ['decisions', 'work', 'reports', 'problems', 'messages', 'account', 'daily'],
   // What became of an email (server/lib/email.js emailState, Resend's last_event).
-  'notify.emailState.': ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'delivery_delayed', 'bounced', 'complained', 'failed', 'suppressed', 'canceled', 'refused', 'status_unavailable'],
+  'notify.emailState.': ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'read', 'delivery_delayed', 'bounced', 'complained', 'failed', 'suppressed', 'canceled', 'refused', 'unknown', 'status_unavailable'],
   'notify.emailPurpose.': ['code', 'invitation', 'notice'],
   // Weekly plans (server/db/weeklySchema.js WEEK_STATUSES).
   'week.status.': ['Pending', 'Approved', 'Refused'],

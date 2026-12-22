@@ -49,6 +49,7 @@ const SUITES = [
   ['notifications', 'notifications.test.mjs', { needsApi: true }],
   ['deliveries', 'deliveries.test.mjs', { needsApi: true }],
   ['email notifications', 'email-delivery.test.mjs', { needsApi: false }],
+  ['whatsapp', 'whatsapp.test.mjs', { needsApi: false }],
   ['notification settings', 'notification-settings.test.mjs', { needsApi: true }],
   ['partner invitation', 'partner-invitation.test.mjs', { needsApi: true }],
   ['weekly plans', 'weekly-plans.test.mjs', { needsApi: true }]

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import WhatsAppShare from './WhatsAppShare.jsx';
 import { BUSINESS_OPERATIONS, PRIMARY_OPERATIONS, isSupportOperation, operationName, worksIn } from '../shared/businessOperations.js';
 import { OTHER_CATEGORY, categoriesForOperation } from '../shared/categories.js';
 import { DAY_COLUMNS } from '../shared/dailyReport.js';
@@ -1382,6 +1383,11 @@ function MonthWorkspace({ plan, objectives = [], reports: allReports, t, languag
               workStatus: report.workStatus || '', remarks: report.remarks || ''
             })}>{t('action.correctDay')}</button>}
             {canWork && open && !finished && <UploadDayProof report={report} busy={busy} t={t} onUpload={onUploadProof} />}
+            {managerView && report.submittedBy === userId && <WhatsAppShare day={{
+              operation: plan.sector, date: report.date, objective: against?.title || '', notes: report.notes,
+              quantityDone: report.quantityDone, unit: against ? against.targetUnit : plan.targetUnit, percent: against?.percent ?? null,
+              cost: report.cost, workStatus: report.workStatus, remarks: report.remarks, photos: report.evidence?.length || 0
+            }} />}
             {onRemoveReport && open && <button type="button" className="text-btn" disabled={busy}
               onClick={() => remove(report)}>{t('action.remove')}</button>}
           </td>

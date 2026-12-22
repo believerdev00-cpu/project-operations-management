@@ -6,6 +6,7 @@ import { MoneyBar, activityJourney, journeyLabel, journeyTone, nextAction } from
 import { DATE_STYLE, dateLocale, todayLocal, dateText } from './format.js';
 import { ActionIcon, STEP_ICONS, buildHash, useMediaQuery } from './ui.jsx';
 import { BudgetCards, MonthTrend, ProjectProgress } from './Progress.jsx';
+import WhatsAppShare from './WhatsAppShare.jsx';
 
 // How many of the newest manager-raised activities the Director's Home lists.
 const LATEST_FROM_MANAGERS = 5;
@@ -553,6 +554,11 @@ export default function Home({
           {isManager && update.correctable && update.submittedBy === user.id
             ? <button className="secondary-btn update-edit-btn" type="button" onClick={() => startEdit(update)}>{t('action.correctDay')}</button>
             : <small className="update-by">{update.submittedByName}</small>}
+          {isManager && update.submittedBy === user.id && <WhatsAppShare className="secondary-btn whatsapp-btn update-edit-btn" day={{
+            operation: update.operation, date: update.date, objective: update.objectiveTitle, notes: update.notes,
+            quantityDone: update.quantityDone, unit: update.targetUnit, percent: update.objectivePercent,
+            cost: update.cost, workStatus: update.workStatus, remarks: update.remarks, photos: update.evidenceCount || 0
+          }} />}
         </li>)}
       </ul>
     </PhoneFold>}
@@ -677,7 +683,10 @@ export function noticeSentence(notice, t, language) {
     // The boutique's decisions: approved or refused, accepted or returned, in
     // the reader's words; and a figure (the pieces left on a shelf).
     outcome: params.outcome ? t(`btq.outcome.${params.outcome}`) : '',
-    count: params.count ?? ''
+    count: params.count ?? '',
+    // The evening summary: plans that recorded today, of those active.
+    recorded: params.recorded ?? '',
+    plans: params.plans ?? ''
   });
 }
 

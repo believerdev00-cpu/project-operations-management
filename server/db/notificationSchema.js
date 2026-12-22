@@ -118,6 +118,31 @@ const statements = [
   'CREATE INDEX IF NOT EXISTS email_sends_recent_idx ON email_sends(created_at DESC)',
   'CREATE INDEX IF NOT EXISTS email_sends_user_idx ON email_sends(user_id, purpose, created_at DESC)',
 
+  // ---- what became of each WhatsApp message ------------------------------------
+  // The same idea for WhatsApp (server/lib/whatsapp.js): one row per message
+  // asked of Meta, with its id (wamid) and the last status Meta's webhook
+  // reported -- sent, delivered, read, failed -- or `refused` (Meta answered an
+  // error) / `unknown` (no answer in time: never sent again). The webhook only
+  // moves a row forward, found by `provider_id`. No number and no text.
+  `CREATE TABLE IF NOT EXISTS whatsapp_messages (
+     id BIGSERIAL PRIMARY KEY,
+     purpose VARCHAR(20) NOT NULL CHECK (purpose IN ('code', 'notice')),
+     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     delivery_id BIGINT REFERENCES notification_deliveries(id) ON DELETE SET NULL,
+     template VARCHAR(80) NOT NULL DEFAULT '',
+     accepted BOOLEAN NOT NULL,
+     http_status INTEGER NOT NULL DEFAULT 0,
+     error VARCHAR(80) NOT NULL DEFAULT '',
+     provider_id VARCHAR(255) NOT NULL DEFAULT '',
+     last_event VARCHAR(20) NOT NULL DEFAULT '',
+     last_event_at TIMESTAMPTZ,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_messages_provider_idx
+     ON whatsapp_messages(provider_id) WHERE provider_id <> ''`,
+  'CREATE INDEX IF NOT EXISTS whatsapp_messages_recent_idx ON whatsapp_messages(created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS whatsapp_messages_user_idx ON whatsapp_messages(user_id, purpose, created_at DESC)',
+
   // ---- web push --------------------------------------------------------------
   // One row per browser that said yes. An endpoint is one browser, so it belongs
   // to one person at a time: whoever signed in on it last.

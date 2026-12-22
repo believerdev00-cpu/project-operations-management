@@ -1635,3 +1635,7 @@ summary { padding-top: 10px; padding-bottom: 10px; cursor: pointer; }
 .password-toggle:hover { background: rgba(0, 0, 0, .06); }
 .password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .password-toggle svg { width: 20px; height: 20px; }
+
+/* "Send on WhatsApp" (src/WhatsAppShare.jsx): WhatsApp's own green, so it is recognised at a glance. */
+.whatsapp-btn { background: #1f8f4e; border-color: #1f8f4e; color: #fff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.whatsapp-btn:hover, .whatsapp-btn:focus-visible { background: #17733e; border-color: #17733e; color: #fff; }

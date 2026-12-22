@@ -26,8 +26,8 @@ function Switch({ label, checked, disabled, onChange }) {
 
 // Resend's last word on an email, as the screens may say it. Anything it may
 // add later reads as "accepted": taken, nothing more known.
-const EMAIL_STATES = ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'delivery_delayed', 'bounced',
-  'complained', 'failed', 'suppressed', 'canceled', 'refused', 'status_unavailable'];
+const EMAIL_STATES = ['accepted', 'queued', 'scheduled', 'sent', 'delivered', 'opened', 'clicked', 'read', 'delivery_delayed', 'bounced',
+  'complained', 'failed', 'suppressed', 'canceled', 'refused', 'unknown', 'status_unavailable'];
 const emailStateLabel = (state, t) => t(`notify.emailState.${EMAIL_STATES.includes(state) ? state : 'accepted'}`);
 
 function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t, language }) {
@@ -83,9 +83,9 @@ function Contact({ channel, value, locked, busy, act, fetchJson, onSettings, t, 
       {value.confirmed ? t('notify.confirmed') : t('notify.notConfirmed')}
       {!locked && <button className="text-btn" type="button" disabled={busy} onClick={remove}>{t('notify.remove')}</button>}
     </p>}
-    {email && !value.confirmed && value.lastCode && <p className="notify-note">
+    {!value.confirmed && value.lastCode && <p className="notify-note">
       {fill(t('notify.lastCode'), { when: formatDateTime(value.lastCode.at, language), state: emailStateLabel(value.lastCode.state, t) })}</p>}
-    {email && !value.confirmed && (asked || value.codePending) && <p className="notify-note">{t('notify.codeHelp')}</p>}
+    {!value.confirmed && (asked || value.codePending) && <p className="notify-note">{email ? t('notify.codeHelp') : t('notify.codeHelpWhatsapp')}</p>}
     {!value.ready && <p className="notify-note">{email ? t('notify.emailNotReady') : t('notify.whatsappNotReady')}</p>}
     {value.ready && value.confirmed && !value.sends && <p className="notify-note">{t('notify.notSendingYet')}</p>}
     {value.sends && value.confirmed && <Switch checked={value.on} disabled={busy}
@@ -106,9 +106,9 @@ function EmailLog({ fetchJson, act, busy, t, language }) {
     {emails && !emails.length && <p className="notify-note">{t('notify.emailLogEmpty')}</p>}
     {emails && emails.length > 0 && <ul className="notify-log">
       {emails.map((email) => <li key={email.id}>
-        <strong>{t(`notify.emailPurpose.${email.purpose}`)}</strong>{email.person ? ` · ${email.person}` : ''}
+        <strong>{email.channel === 'whatsapp' ? t('notify.whatsapp') : t('notify.email')} · {t(`notify.emailPurpose.${email.purpose}`)}</strong>{email.person ? ` · ${email.person}` : ''}
         <span className="notify-note"> · {formatDateTime(email.at, language)}</span>
-        <div className={['delivered', 'opened', 'clicked'].includes(email.state) ? 'notify-state good'
+        <div className={['delivered', 'opened', 'clicked', 'read'].includes(email.state) ? 'notify-state good'
           : ['bounced', 'complained', 'failed', 'suppressed', 'refused'].includes(email.state) ? 'notify-state bad' : 'notify-state'}>
           {emailStateLabel(email.state, t)}{email.error ? ` (${email.error})` : ''}</div>
       </li>)}
@@ -209,7 +209,7 @@ export default function NotificationSettings({ user, fetchJson, onClose }) {
         </section>
         {['email', 'whatsapp'].map((channel) => <Contact key={channel} channel={channel} value={settings[channel]}
           locked={channel === 'email' && settings.addressLocked} busy={busy} act={act} fetchJson={fetchJson} onSettings={setSettings} t={t} language={language} />)}
-        {user.role === 'super-admin' && settings.email.ready && <EmailLog fetchJson={fetchJson} act={act} busy={busy} t={t} language={language} />}
+        {user.role === 'super-admin' && (settings.email.ready || settings.whatsapp.ready) && <EmailLog fetchJson={fetchJson} act={act} busy={busy} t={t} language={language} />}
         <section className="notify-part">
           <h3>{t('notify.topics')}</h3>
           {TOPICS.map((topic) => <Switch key={topic} label={t(`notify.topic.${topic}`)} checked={settings.topics[topic]} disabled={busy}

@@ -550,6 +550,9 @@ export const NOTIFICATION_KINDS = [
   // week's money (to the Directors); the Director's answer (to that manager).
   'week_requested',
   'week_decided',
+  // The evening summary (server/lib/dailySummary.js): how many of the month's
+  // plans recorded their day, to the Directors and the General Manager.
+  'daily_summary',
   // The farm between its daily reports: a problem raised (urgent ones to the
   // Directors too) and solved; a team member's cost waiting and answered; the
   // month's budget set.

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { jwtSecret } from './auth.js';
 import { emailConfigured, emailState, escapeHtml, sendEmail } from './email.js';
 import { channelSends } from './deliveries.js';
+import { sendVerificationCode, whatsappConfigured } from './whatsapp.js';
 import { CHANNEL_DEFAULTS, DEVICE_DAYS, TOPICS, channelOn, topicOn } from '../../shared/notificationRules.js';
 import { fill, knownLanguage, translate } from '../../shared/strings.js';
 
@@ -17,9 +18,9 @@ export const CONTACTS = {
   whatsapp: { column: 'phone', verified: 'phone_verified_at' }
 };
 
-// WhatsApp has no sender yet (plan, step 5): an address is kept and stays
-// unconfirmed until there is one.
-export const contactReady = (channel) => channel === 'email' && emailConfigured();
+// A code can be sent: email through Resend, WhatsApp through Meta's Cloud API.
+// Without its settings a number or address is kept and stays unconfirmed.
+export const contactReady = (channel) => (channel === 'email' ? emailConfigured() : channel === 'whatsapp' ? whatsappConfigured() : false);
 
 // The choices `targets` needs, read once per notice on the caller's client.
 export async function deliveryChoices(db, userId) {
@@ -43,7 +44,11 @@ export async function readSettings(db, userId, { pushKey = '' } = {}) {
             EXISTS (SELECT 1 FROM contact_confirmations c WHERE c.user_id = u.id AND c.channel = 'email'
                      AND c.address = u.email AND c.expires_at > NOW() AND c.attempts < $3) AS email_code_pending,
             (SELECT row_to_json(e) FROM (SELECT accepted, last_event, created_at FROM email_sends
-               WHERE user_id = u.id AND purpose = 'code' ORDER BY created_at DESC LIMIT 1) e) AS last_code
+               WHERE user_id = u.id AND purpose = 'code' ORDER BY created_at DESC LIMIT 1) e) AS last_code,
+            EXISTS (SELECT 1 FROM contact_confirmations c WHERE c.user_id = u.id AND c.channel = 'whatsapp'
+                     AND c.address = u.phone AND c.expires_at > NOW() AND c.attempts < $3) AS phone_code_pending,
+            (SELECT row_to_json(w) FROM (SELECT accepted, last_event, created_at FROM whatsapp_messages
+               WHERE user_id = u.id AND purpose = 'code' ORDER BY created_at DESC LIMIT 1) w) AS last_phone_code
        FROM users u LEFT JOIN notification_settings s ON s.user_id = u.id WHERE u.id = $1`,
     [userId, DEVICE_DAYS, CODE_ATTEMPTS]
   );
@@ -60,7 +65,9 @@ export async function readSettings(db, userId, { pushKey = '' } = {}) {
       // newest one -- so "it never came" can be told apart from "it bounced".
       codePending: !row.email_verified_at && row.email_code_pending,
       lastCode: row.last_code ? { state: emailState(row.last_code), at: row.last_code.created_at } : null },
-    whatsapp: { on: channelOn(row, 'whatsapp'), ready: contactReady('whatsapp'), sends: channelSends('whatsapp'), address: row.phone || '', confirmed: Boolean(row.phone_verified_at) },
+    whatsapp: { on: channelOn(row, 'whatsapp'), ready: contactReady('whatsapp'), sends: channelSends('whatsapp'), address: row.phone || '', confirmed: Boolean(row.phone_verified_at),
+      codePending: !row.phone_verified_at && row.phone_code_pending,
+      lastCode: row.last_phone_code ? { state: emailState(row.last_phone_code), at: row.last_phone_code.created_at } : null },
     // A partner's address is the one the Director invited them at.
     addressLocked: row.role === 'partner',
     topics: Object.fromEntries(TOPICS.map((topic) => [topic, topicOn(row, topic, row.role)]))
@@ -117,6 +124,7 @@ export async function createCode(db, userId, channel, address) {
 }
 
 export async function sendCode({ channel, address, code, language, userId = null }) {
+  if (channel === 'whatsapp') return sendVerificationCode({ phone: address, code, language: knownLanguage(language), userId });
   if (channel !== 'email') return false;
   const lang = knownLanguage(language);
   const values = { code, minutes: CODE_MINUTES };

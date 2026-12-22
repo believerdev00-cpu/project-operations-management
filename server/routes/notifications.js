@@ -70,23 +70,28 @@ router.get('/settings', asyncRoute(async (req, res) => {
   res.json(await settingsFor(req.user.id));
 }));
 
-// The Director's view of what became of the emails the app sent: whom it was
-// for, why it was sent, and what Resend last said -- accepted, delivered,
-// bounced, refused ... No address and no content. Opening it asks Resend about
+// The Director's view of what became of the emails and WhatsApp messages the
+// app sent: whom it was for, why it was sent, and what Resend or Meta last said
+// -- accepted, delivered, read, bounced, failed, refused ... No address, number
+// or content. Opening it asks Resend about
 // the newest ones still unknown, so it is never older than the press. Partners
 // reach /api/notifications, so the role is checked here.
 router.get('/emails', asyncRoute(async (req, res) => {
   if (!isAdmin(req.user)) return res.status(403).json({ message: 'Only the Director can see the emails the system sent.' });
   await refreshEmailStatuses({ limit: 5 }).catch(() => 0);
   const found = await pool.query(
-    `SELECT e.id, e.purpose, e.accepted, e.error, e.last_event, e.last_event_at, e.created_at, u.name
-       FROM email_sends e LEFT JOIN users u ON u.id = e.user_id
-      ORDER BY e.created_at DESC, e.id DESC LIMIT 30`
+    `SELECT * FROM (
+       SELECT 'email' AS channel, e.id, e.purpose, e.accepted, e.error, e.last_event, e.last_event_at, e.created_at, u.name
+         FROM email_sends e LEFT JOIN users u ON u.id = e.user_id
+       UNION ALL
+       SELECT 'whatsapp', w.id, w.purpose, w.accepted, w.error, w.last_event, w.last_event_at, w.created_at, u.name
+         FROM whatsapp_messages w LEFT JOIN users u ON u.id = w.user_id
+     ) m ORDER BY created_at DESC, id DESC LIMIT 40`
   );
   res.json({
     emails: found.rows.map((row) => ({
-      id: Number(row.id), purpose: row.purpose, person: row.name || '', state: emailState(row),
-      error: row.accepted ? '' : row.error, at: row.created_at, changedAt: row.last_event_at
+      id: `${row.channel}-${row.id}`, channel: row.channel, purpose: row.purpose, person: row.name || '', state: emailState(row),
+      error: row.accepted && row.last_event !== 'failed' ? '' : row.error, at: row.created_at, changedAt: row.last_event_at
     }))
   });
 }));
